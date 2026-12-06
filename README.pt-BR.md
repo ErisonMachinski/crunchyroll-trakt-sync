@@ -89,7 +89,11 @@ Rode de novo quando quiser: só aparecem os episódios novos. Ou ligue o **Modo 
 
 - **O botão não aparece:** siga [Liberando scripts de usuário em navegadores Chromium](#liberando-scripts-de-usuário-em-navegadores-chromium), confira no menu do Tampermonkey se o script está ligado e abra a Crunchyroll numa **aba nova** (recarregar a antiga pode não bastar).
 - **O login falha na volta do Trakt:** o Redirect URI do seu app no Trakt tem que ser exatamente `https://www.crunchyroll.com/`, igual ao que está no painel.
-- **Outros erros:** aperte F12 → Console, copie as linhas que começam com `[CR→Trakt]` e coloque numa issue.
+- **Outros erros:** abra o painel → **Ferramentas** → **Copiar informações de erro** e cole numa [issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues). Não vai nenhuma senha nem token.
+
+## Usando mais de um computador
+
+Instale o script em cada computador e conecte com o **mesmo Client ID**. O que já está no seu Trakt é reconhecido em todos os computadores, então nada é enviado duas vezes. As suas correções (séries trocadas, regras de episódio) ficam em cada computador: use **Ferramentas → Exportar correções** em um e **Importar correções** no outro.
 
 ## Privacidade
 

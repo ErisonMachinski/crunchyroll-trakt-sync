@@ -89,7 +89,11 @@ Run it again whenever you like; only new episodes appear. Or turn on **Auto mode
 
 - **Button doesn't appear:** follow [Enabling user scripts in Chromium browsers](#enabling-user-scripts-in-chromium-browsers), check that the script is turned on in the Tampermonkey menu, then open Crunchyroll in a **new tab** (reloading the old one may not be enough).
 - **Login fails after coming back from Trakt:** the Redirect URI in your Trakt app must be exactly `https://www.crunchyroll.com/`, the same as in the panel.
-- **Other errors:** press F12 → Console, copy the lines starting with `[CR→Trakt]`, and include them in an issue.
+- **Other errors:** open the panel → **Tools** → **Copy debug info**, and paste it in an [issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues). It contains no passwords or tokens.
+
+## Using more than one computer
+
+Install the script on each computer and connect with the **same Client ID**. Episodes already on your Trakt are detected on every computer, so nothing is sent twice. Your fixes (changed shows, episode rules) are stored per computer: use **Tools → Export fixes** on one and **Import fixes** on the other.
 
 ## Privacy
 

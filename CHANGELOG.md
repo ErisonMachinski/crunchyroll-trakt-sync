@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-12-06
+
+- **Tools** section in the panel:
+  - **Export / Import fixes:** take your changed shows/movies and episode rules to another computer (copy and paste).
+  - **Copy debug info:** version, browser and recent log lines, ready to paste in a GitHub issue. No tokens or passwords are included.
+
 ## 1.5.0 — 2026-12-06
 
 - **Real-time scrobble (experimental, off by default):** while you watch on crunchyroll.com, Trakt shows "watching now" and marks the episode or movie as watched at 90%. Only reliable matches are scrobbled; anything else goes through the history sync. The script now also runs on `static.crunchyroll.com` to read the player when it lives in an iframe.

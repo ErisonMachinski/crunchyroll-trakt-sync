@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.5.0
+// @version      1.6.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -19,6 +19,7 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        unsafeWindow
+// @grant        GM_setClipboard
 // @connect      api.trakt.tv
 // ==/UserScript==
 
@@ -50,7 +51,14 @@
     set: (k, v) => GM_setValue(k, v),
     del: (k) => GM_deleteValue(k),
   };
-  const log = (...a) => console.log('[CR→Trakt]', ...a);
+  // log no console + últimas linhas guardadas em memória (para o botão "Copiar informações de erro")
+  const LOGS = [];
+  const log = (...a) => {
+    console.log('[CR→Trakt]', ...a);
+    const line = a.map((x) => (x instanceof Error ? `${x.name}: ${x.message}` : typeof x === 'object' ? (() => { try { return JSON.stringify(x); } catch (_) { return String(x); } })() : String(x))).join(' ');
+    LOGS.push(`${new Date().toISOString().slice(11, 19)} ${line}`);
+    if (LOGS.length > 80) LOGS.shift();
+  };
 
   /* =========================================================
    * 0. Idioma / Language (pt-BR or English, from the browser)
@@ -102,6 +110,12 @@
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
       close: 'Fechar (Esc)',
+      tools: 'Ferramentas', exportFix: 'Exportar correções', importFix: 'Importar correções', copyDiag: 'Copiar informações de erro',
+      toolsHint: 'Para levar suas correções (séries/filmes trocados e regras de episódio) para outro computador: exporte aqui e importe lá.',
+      exported: 'Correções copiadas! No outro computador, use "Importar correções" e cole.',
+      importPrompt: 'Cole aqui as correções exportadas do outro computador:',
+      imported: '{n} correção(ões) importadas.', importBad: 'Não reconheci esse texto. Use o que foi copiado em "Exportar correções".',
+      diagCopied: 'Informações copiadas. Cole na issue do GitHub (não contém senhas nem tokens).',
       scrLabel: 'Scrobble em tempo real (experimental)',
       scrHint: 'enquanto você assiste aqui, o Trakt mostra "assistindo agora" e marca o episódio ao chegar em 90%',
       scrWatching: 'Trakt: assistindo agora · {label}', scrDone: 'Trakt: {label} marcado como assistido ✓',
@@ -170,6 +184,12 @@
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
       close: 'Close (Esc)',
+      tools: 'Tools', exportFix: 'Export fixes', importFix: 'Import fixes', copyDiag: 'Copy debug info',
+      toolsHint: 'To take your fixes (changed shows/movies and episode rules) to another computer: export here and import there.',
+      exported: 'Fixes copied! On the other computer, use "Import fixes" and paste.',
+      importPrompt: 'Paste the fixes exported from the other computer:',
+      imported: '{n} fix(es) imported.', importBad: "Didn't recognize that text. Use what \"Export fixes\" copied.",
+      diagCopied: 'Info copied. Paste it in the GitHub issue (no passwords or tokens included).',
       scrLabel: 'Real-time scrobble (experimental)',
       scrHint: 'while you watch here, Trakt shows "watching now" and marks the episode at 90%',
       scrWatching: 'Trakt: watching now · {label}', scrDone: 'Trakt: {label} marked as watched ✓',
@@ -626,6 +646,8 @@
     .toast{position:fixed;right:18px;bottom:66px;z-index:2147483646;background:#16171c;color:#eee;padding:9px 13px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:13px;cursor:pointer;max-width:340px}
     .auto{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;padding:8px;background:#1e2027;border-radius:8px;color:#ccc;cursor:pointer}
     .auto input{margin-top:2px}
+    details.tools{margin-top:10px;padding:6px 8px;background:#1e2027;border-radius:8px;color:#ccc}
+    details.tools summary{cursor:pointer;color:#aaa}
     input[type=text],input[type=password],input[type=number]{background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:6px 8px;width:100%}
     label{display:block;margin:6px 0 2px;color:#aaa}
     button{background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:6px 6px 0 0;font-size:13px}
@@ -751,7 +773,11 @@
         </div>
         <button id="load" ${state.busy ? 'disabled' : ''}>${t('load')}</button>
         <label class="auto"><input type="checkbox" id="auto" ${store.get('auto', false) ? 'checked' : ''}><span><b>${t('autoLabel')}</b>: ${t('autoHint')}</span></label>
-        <label class="auto"><input type="checkbox" id="scr" ${store.get('scrobble', false) ? 'checked' : ''}><span><b>${t('scrLabel')}</b>: ${t('scrHint')}</span></label>`;
+        <label class="auto"><input type="checkbox" id="scr" ${store.get('scrobble', false) ? 'checked' : ''}><span><b>${t('scrLabel')}</b>: ${t('scrHint')}</span></label>
+        <details class="tools"><summary>${t('tools')}</summary>
+          <div class="muted">${t('toolsHint')}</div>
+          <button class="sec" id="exportfix">${t('exportFix')}</button><button class="sec" id="importfix">${t('importFix')}</button>
+          <button class="sec" id="diag">${t('copyDiag')}</button></details>`;
     }
 
     if (state.msg) h += `<div class="msg">${esc(state.msg)}</div>`;
@@ -838,6 +864,14 @@
   function bind(p) {
     const $ = (s) => p.querySelector(s);
     if ($('#close')) $('#close').onclick = closePanel;
+    if ($('#exportfix')) $('#exportfix').onclick = () => { copyText(exportFixes()); setMsg(t('exported')); };
+    if ($('#importfix')) $('#importfix').onclick = () => {
+      const v = prompt(t('importPrompt'));
+      if (!v) return;
+      const n = importFixes(v);
+      setMsg(n < 0 ? t('importBad') : t('imported', { n }));
+    };
+    if ($('#diag')) $('#diag').onclick = () => { copyText(diagnostics()); setMsg(t('diagCopied')); };
     if ($('#scr')) $('#scr').onchange = (e) => { store.set('scrobble', e.target.checked); };
     if ($('#auto')) $('#auto').onchange = (e) => { store.set('auto', e.target.checked); if (e.target.checked) store.del('lastAuto'); };
     if ($('#connect')) $('#connect').onclick = () => {
@@ -1054,6 +1088,49 @@
     finalize();
     state.tab = 'pending';
     summarize();
+  }
+
+  /* ---------- Ferramentas: exportar/importar correções, diagnóstico ---------- */
+  function copyText(text) {
+    try { if (typeof GM_setClipboard === 'function') { GM_setClipboard(text, 'text'); return; } } catch (_) { /* tenta o outro */ }
+    try { navigator.clipboard.writeText(text); } catch (e) { prompt('Ctrl+C:', text); }
+  }
+
+  function exportFixes() {
+    const manual = (m) => Object.fromEntries(Object.entries(m).filter(([, v]) => v && v.auto === false));
+    return 'CR2TRAKT-FIXES:' + JSON.stringify({
+      v: 1, showMap: manual(store.get('showMap', {})), movieMap: manual(store.get('movieMap', {})),
+      rules: store.get('rules', {}), epFix: store.get('epFix', {}),
+    });
+  }
+
+  function importFixes(text) {
+    let data;
+    try { data = JSON.parse(String(text).trim().replace(/^CR2TRAKT-FIXES:/, '')); } catch (_) { return -1; }
+    if (!data || data.v !== 1) return -1;
+    let n = 0;
+    for (const k of ['showMap', 'movieMap', 'rules', 'epFix']) {
+      const incoming = data[k] || {};
+      const cur = store.get(k, {});
+      Object.entries(incoming).forEach(([key, val]) => { cur[key] = val; n++; });
+      store.set(k, cur);
+    }
+    return n;
+  }
+
+  function diagnostics() {
+    const ver = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?';
+    const sent = store.get('sent', {});
+    return [
+      '### Crunchyroll → Trakt debug info',
+      `- script: ${ver} · manager: ${(typeof GM_info !== 'undefined' && GM_info.scriptHandler) || '?'} ${(typeof GM_info !== 'undefined' && GM_info.version) || ''}`,
+      `- browser: ${navigator.userAgent}`,
+      `- language: ${navigator.language} · page: ${location.pathname}`,
+      `- trakt connected: ${!!store.get('traktToken')} · auto: ${store.get('auto', false)} · scrobble: ${store.get('scrobble', false)}`,
+      `- loaded rows: ${state.rows.length} · sent: ${Object.keys(sent).length} · rules: ${Object.keys(store.get('rules', {})).length} · fixes: ${Object.keys(store.get('epFix', {})).length}`,
+      `- last message: ${state.msg.replace(/\n/g, ' | ')}`,
+      '', '```', ...LOGS, '```',
+    ].join('\n');
   }
 
   /* ---------- Scrobble em tempo real (experimental) ---------- */
