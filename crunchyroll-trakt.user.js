@@ -1,0 +1,708 @@
+// ==UserScript==
+// @name         Crunchyroll → Trakt
+// @name:pt-BR   Crunchyroll → Trakt
+// @namespace    cr2trakt
+// @version      1.0.0
+// @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
+// @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
+// @author       ErisonMachinski
+// @license      MIT
+// @homepageURL  https://github.com/ErisonMachinski/crunchyroll-trakt-sync
+// @supportURL   https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues
+// @updateURL    https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js
+// @downloadURL  https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js
+// @match        https://www.crunchyroll.com/*
+// @run-at       document-start
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        unsafeWindow
+// @connect      api.trakt.tv
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const W = unsafeWindow;
+  const TRAKT = 'https://api.trakt.tv';
+  const CR = 'https://www.crunchyroll.com';
+  const CR_WEB_CLIENT = 'noaihdevm_6iyg0a8l0q'; // client público do site (usado só se não der pra capturar o token da página)
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const store = {
+    get: (k, d) => GM_getValue(k, d),
+    set: (k, v) => GM_setValue(k, v),
+    del: (k) => GM_deleteValue(k),
+  };
+  const log = (...a) => console.log('[CR→Trakt]', ...a);
+
+  /* =========================================================
+   * 0. Idioma / Language (pt-BR or English, from the browser)
+   * ========================================================= */
+  const LANG = (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+  const I18N = {
+    pt: {
+      locale: 'pt-BR', se: (s, e) => `T${s}E${e}`,
+      crRefused: 'A Crunchyroll recusou o acesso ({status}). Você está logado no site? Recarregue a página e tente de novo.',
+      crAuthFail: 'Não consegui autenticar na Crunchyroll. Recarregue a página (logado) e tente de novo.',
+      net: 'Falha de rede ao falar com o Trakt.',
+      connectFirst: 'Conecte o Trakt primeiro.',
+      expired: 'A sessão do Trakt expirou. Conecte de novo.',
+      rejected: 'O Trakt recusou o login. Conecte de novo.',
+      rate: 'Trakt: limite de requisições atingido. Tente daqui a pouco.',
+      needId: 'Cole o Client ID primeiro.',
+      loginExpired: 'O login expirou. Clique em conectar de novo.',
+      tokenFail: 'O Trakt recusou o login ({status}). Confira o Client ID e se o Redirect URI do seu app é exatamente {uri}',
+      abs: 'nº absoluto {n}', pos: 'posição {n}',
+      finishing: 'Finalizando login no Trakt…',
+      connectedMsg: 'Conectado! Agora clique em "Buscar histórico e comparar".',
+      connectTitle: 'Conectar ao Trakt',
+      redirectLabel: 'Redirect URI (igual ao cadastrado no seu app do Trakt)',
+      connectBtn: 'Salvar e entrar no Trakt',
+      connectHint: 'Você vai para o Trakt, autoriza e volta para a Crunchyroll já conectado.',
+      howTo: 'Como criar o app no Trakt',
+      connected: '✅ Trakt conectado · {n} episódio(s) enviados por este script',
+      disconnect: 'Desconectar', forget: 'Esquecer enviados',
+      onlyWatched: 'Só episódios assistidos até o fim (≥90%)',
+      limit: 'Limite de itens (vazio = tudo)',
+      load: 'Buscar histórico e comparar',
+      tabPending: 'Para enviar ({n})', tabSent: 'Já enviados ({n})',
+      clickLoad: 'Clique em "Buscar histórico e comparar" para ver o que falta enviar.',
+      nothing: 'Nada novo para enviar. 🎉',
+      send: 'Enviar {n} para o Trakt', selSure: 'Marcar só os confiáveis', selNone: 'Desmarcar todos',
+      noMatch: 'sem par', sure: 'confiável', check: 'conferir ({how})',
+      showNotFound: 'série não encontrada', fix: 'trocar série',
+      noneSent: 'Nenhum episódio enviado ainda.',
+      unsendHint: 'Clique em ↺ para tirar um item daqui; ele volta para "Para enviar" na próxima busca.',
+      noDetails: '(sem detalhes)', wasInTrakt: 'já estava no Trakt', sentOn: 'enviado {d}', unsendTitle: 'Tirar da lista',
+      disconnected: 'Desconectado.',
+      forgetConfirm: 'Esquecer a lista de episódios já enviados? (Não apaga nada do Trakt.)',
+      forgotten: 'Lista de enviados apagada.',
+      fixPrompt: 'Cole o link da série no Trakt (ex.: https://trakt.tv/shows/frieren-beyond-journey-s-end):',
+      reading: 'Lendo seu histórico da Crunchyroll…', readingN: 'Lendo seu histórico da Crunchyroll… {n} itens',
+      checkingTrakt: 'Conferindo o que já está no seu Trakt…',
+      searching: 'Procurando no Trakt: {title} ({i}/{n})',
+      summary: '{pending} episódio(s) novos para enviar ({done} já enviados ficam na aba "Já enviados").\n✅ {sure} confiáveis já marcados · ⚠️ {check} para conferir · ❌ {none} sem par.',
+      sending: 'Enviando para o Trakt… {i}/{n}',
+      done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
+    },
+    en: {
+      locale: 'en-US', se: (s, e) => `S${s}E${e}`,
+      crRefused: 'Crunchyroll refused access ({status}). Are you logged in? Reload the page and try again.',
+      crAuthFail: "Couldn't authenticate with Crunchyroll. Reload the page (logged in) and try again.",
+      net: 'Network error while talking to Trakt.',
+      connectFirst: 'Connect Trakt first.',
+      expired: 'Your Trakt session expired. Please connect again.',
+      rejected: 'Trakt rejected the login. Please connect again.',
+      rate: 'Trakt rate limit reached. Try again in a moment.',
+      needId: 'Paste your Client ID first.',
+      loginExpired: 'Login expired. Click connect again.',
+      tokenFail: "Trakt rejected the login ({status}). Check your Client ID and that your app's Redirect URI is exactly {uri}",
+      abs: 'absolute #{n}', pos: 'position {n}',
+      finishing: 'Finishing Trakt login…',
+      connectedMsg: 'Connected! Now click "Load history and compare".',
+      connectTitle: 'Connect to Trakt',
+      redirectLabel: 'Redirect URI (same as in your Trakt app)',
+      connectBtn: 'Save and sign in to Trakt',
+      connectHint: "You'll go to Trakt, approve, and come back to Crunchyroll already connected.",
+      howTo: 'How to create the Trakt app',
+      connected: '✅ Trakt connected · {n} episode(s) sent by this script',
+      disconnect: 'Disconnect', forget: 'Forget sent items',
+      onlyWatched: 'Only fully watched episodes (≥90%)',
+      limit: 'Item limit (empty = all)',
+      load: 'Load history and compare',
+      tabPending: 'To send ({n})', tabSent: 'Already sent ({n})',
+      clickLoad: 'Click "Load history and compare" to see what is left to send.',
+      nothing: 'Nothing new to send. 🎉',
+      send: 'Send {n} to Trakt', selSure: 'Select confident only', selNone: 'Unselect all',
+      noMatch: 'no match', sure: 'confident', check: 'review ({how})',
+      showNotFound: 'show not found', fix: 'change show',
+      noneSent: 'No episodes sent yet.',
+      unsendHint: 'Click ↺ to remove an item from here; it goes back to "To send" on the next load.',
+      noDetails: '(no details)', wasInTrakt: 'already on Trakt', sentOn: 'sent {d}', unsendTitle: 'Remove from list',
+      disconnected: 'Disconnected.',
+      forgetConfirm: 'Forget the list of sent episodes? (Nothing is deleted from Trakt.)',
+      forgotten: 'Sent list cleared.',
+      fixPrompt: 'Paste the show link on Trakt (e.g. https://trakt.tv/shows/frieren-beyond-journey-s-end):',
+      reading: 'Reading your Crunchyroll history…', readingN: 'Reading your Crunchyroll history… {n} items',
+      checkingTrakt: 'Checking what is already on your Trakt…',
+      searching: 'Searching Trakt: {title} ({i}/{n})',
+      summary: '{pending} new episode(s) to send ({done} already sent are in the "Already sent" tab).\n✅ {sure} confident pre-selected · ⚠️ {check} to review · ❌ {none} with no match.',
+      sending: 'Sending to Trakt… {i}/{n}',
+      done: 'Done! {n} episode(s) added to your Trakt history.',
+    },
+  };
+  const L = I18N[LANG];
+  const t = (k, v = {}) => String(L[k]).replace(/\{(\w+)\}/g, (_, x) => (x in v ? v[x] : `{${x}}`));
+  const SE = (s, e) => L.se(s, e);
+  const HELP_URL = 'https://github.com/ErisonMachinski/crunchyroll-trakt-sync#setup';
+
+
+  /* =========================================================
+   * 1. Captura o token que o próprio site da Crunchyroll usa
+   * ========================================================= */
+  let crToken = null;
+  let crAccount = null;
+  let pageFetch;
+  try { pageFetch = W.fetch.bind(W); } catch (_) { pageFetch = window.fetch.bind(window); }
+
+  function grab(h) {
+    if (typeof h === 'string' && /^Bearer\s+/i.test(h)) crToken = h.replace(/^Bearer\s+/i, '');
+  }
+  try {
+    W.fetch = function (input, init) {
+      try {
+        const h = (init && init.headers) || (input && input.headers);
+        if (h) grab(typeof h.get === 'function' ? h.get('Authorization') : h.Authorization || h.authorization);
+      } catch (_) { /* ignora */ }
+      return pageFetch(input, init);
+    };
+    const origSet = W.XMLHttpRequest.prototype.setRequestHeader;
+    W.XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
+      if (String(k).toLowerCase() === 'authorization') grab(v);
+      return origSet.apply(this, arguments);
+    };
+  } catch (e) {
+    log('could not hook page requests', e);
+  }
+
+  /* =========================================================
+   * 2. Crunchyroll
+   * ========================================================= */
+  function deviceId() {
+    let id = store.get('deviceId');
+    if (!id) { id = crypto.randomUUID(); store.set('deviceId', id); }
+    return id;
+  }
+
+  async function crFetchToken() {
+    const body = new URLSearchParams({
+      grant_type: 'etp_rt_cookie',
+      device_id: deviceId(),
+      device_type: 'Chrome on Windows',
+    });
+    const r = await pageFetch(CR + '/auth/v1/token', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Authorization: 'Basic ' + btoa(CR_WEB_CLIENT + ':'),
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+    });
+    if (!r.ok) throw new Error(t('crRefused', { status: r.status }));
+    const j = await r.json();
+    crToken = j.access_token;
+    if (j.account_id) crAccount = j.account_id;
+  }
+
+  async function crGet(path) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!crToken || attempt === 1) await crFetchToken();
+      const r = await pageFetch(CR + path, { credentials: 'include', headers: { Authorization: 'Bearer ' + crToken } });
+      if (r.status === 401 || r.status === 403) continue;
+      if (!r.ok) throw new Error(`Crunchyroll ${path} → ${r.status}`);
+      return r.json();
+    }
+    throw new Error(t('crAuthFail'));
+  }
+
+  async function crAccountId() {
+    if (crAccount) return crAccount;
+    const j = await crGet('/accounts/v1/me');
+    crAccount = j.account_id;
+    return crAccount;
+  }
+
+  async function crHistory(onProgress, maxItems) {
+    const id = await crAccountId();
+    const base = `/content/v2/${id}/watch-history?page_size=100&locale=en-US`;
+    const items = [];
+    let next = base;
+    let page = 1;
+    let loops = 0;
+    while (next && ++loops <= 300) {
+      const j = await crGet(next);
+      const data = j.data || [];
+      items.push(...data);
+      onProgress(items.length);
+      if (!data.length || (maxItems && items.length >= maxItems)) break;
+      const np = j.next_page || (j.meta && j.meta.next_page);
+      if (np) next = np.replace(/^https?:\/\/[^/]+/, '');
+      else if (data.length < 100) next = null;
+      else { page++; next = `${base}&page=${page}`; }
+      await sleep(300);
+    }
+    return maxItems ? items.slice(0, maxItems) : items;
+  }
+
+  function normalize(it) {
+    const p = it.panel || {};
+    const m = p.episode_metadata;
+    if (!m) return null; // filmes/outros: ainda não suportado
+    const dur = m.duration_ms || 0;
+    const ph = (it.playhead || 0) * 1000;
+    return {
+      crId: p.id || it.id,
+      seriesId: m.series_id,
+      series: m.series_title,
+      seasonTitle: m.season_title,
+      season: m.season_number,
+      ep: m.episode_number,
+      seq: m.sequence_number,
+      epTitle: p.title,
+      watchedAt: it.date_played,
+      watched: !!it.fully_watched || (dur > 0 && ph / dur >= 0.9),
+    };
+  }
+
+  /* =========================================================
+   * 3. Trakt
+   * ========================================================= */
+  const cfg = () => store.get('cfg', {});
+
+  function traktReq(method, path, body, auth = true) {
+    return new Promise((resolve, reject) => {
+      const headers = {
+        'Content-Type': 'application/json',
+        'trakt-api-version': '2',
+        'trakt-api-key': cfg().clientId || '',
+      };
+      const tok = store.get('traktToken');
+      if (auth && tok) headers.Authorization = 'Bearer ' + tok.access_token;
+      GM_xmlhttpRequest({
+        method,
+        url: TRAKT + path,
+        headers,
+        data: body ? JSON.stringify(body) : undefined,
+        onload: (r) => {
+          let j = null;
+          try { j = r.responseText ? JSON.parse(r.responseText) : null; } catch (_) { /* não-JSON */ }
+          resolve({ status: r.status, json: j, headers: r.responseHeaders || '' });
+        },
+        onerror: () => reject(new Error(t('net'))),
+      });
+    });
+  }
+
+  function saveToken(j) {
+    store.set('traktToken', { ...j, expires_at: (j.created_at + j.expires_in) * 1000 });
+  }
+
+  async function ensureFreshToken() {
+    const tok = store.get('traktToken');
+    if (!tok) throw new Error(t('connectFirst'));
+    if (Date.now() < tok.expires_at - 10 * 60 * 1000) return;
+    const c = cfg();
+    const r = await traktReq('POST', '/oauth/token', {
+      refresh_token: tok.refresh_token,
+      client_id: c.clientId,
+      redirect_uri: redirectUri(),
+      grant_type: 'refresh_token',
+    }, false);
+    if (r.status === 200) saveToken(r.json);
+    else { store.del('traktToken'); throw new Error(t('expired')); }
+  }
+
+  async function trakt(method, path, body) {
+    await ensureFreshToken();
+    for (let i = 0; i < 5; i++) {
+      const r = await traktReq(method, path, body);
+      if (r.status === 429) {
+        const m = /retry-after:\s*(\d+)/i.exec(r.headers);
+        await sleep(((m ? +m[1] : 2) + 1) * 1000);
+        continue;
+      }
+      if (r.status >= 200 && r.status < 300) return r.json;
+      if (r.status === 401) { store.del('traktToken'); throw new Error(t('rejected')); }
+      throw new Error(`Trakt ${method} ${path} → ${r.status}`);
+    }
+    throw new Error(t('rate'));
+  }
+
+  /* ---------- login PKCE (apps novos do Trakt não têm Client Secret) ---------- */
+  const redirectUri = () => cfg().redirectUri || 'https://www.crunchyroll.com/';
+  const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  async function startAuth() {
+    const c = cfg();
+    if (!c.clientId) throw new Error(t('needId'));
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const st = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    store.set('pkce', { verifier, state: st, t: Date.now() });
+    const q = new URLSearchParams({
+      response_type: 'code', client_id: c.clientId, redirect_uri: redirectUri(),
+      state: st, code_challenge: challenge, code_challenge_method: 'S256',
+    });
+    location.href = 'https://trakt.tv/oauth/authorize?' + q.toString();
+  }
+
+  async function exchangeCode(code) {
+    const c = cfg();
+    const pk = store.get('pkce');
+    if (!pk) throw new Error(t('loginExpired'));
+    const r = await traktReq('POST', '/oauth/token', {
+      code, client_id: c.clientId, redirect_uri: redirectUri(),
+      grant_type: 'authorization_code', code_verifier: pk.verifier,
+    }, false);
+    store.del('pkce');
+    if (r.status !== 200) throw new Error(t('tokenFail', { status: r.status, uri: redirectUri() }));
+    saveToken(r.json);
+  }
+
+  // Ao voltar do Trakt, a URL da Crunchyroll vem com ?code=...&state=...
+  let pendingCode = null;
+  try {
+    const u = new URL(location.href);
+    const code = u.searchParams.get('code');
+    const st = u.searchParams.get('state');
+    const pk = store.get('pkce');
+    if (code && pk && st === pk.state) {
+      pendingCode = code;
+      u.searchParams.delete('code'); u.searchParams.delete('state');
+      history.replaceState(null, '', u.toString());
+    }
+  } catch (_) { /* ignora */ }
+
+  /* ---------- correspondência de séries e episódios ---------- */
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+  async function findShow(seriesId, title) {
+    const map = store.get('showMap', {});
+    if (map[seriesId]) return map[seriesId];
+    const res = await trakt('GET', `/search/show?query=${encodeURIComponent(title)}&limit=5`);
+    if (!res || !res.length) return null;
+    const t = norm(title);
+    const best = res.find((r) => norm(r.show.title) === t) || res[0];
+    const s = { trakt: best.show.ids.trakt, slug: best.show.ids.slug, title: best.show.title, year: best.show.year, auto: true };
+    map[seriesId] = s;
+    store.set('showMap', map);
+    return s;
+  }
+
+  async function overrideShow(seriesId, input) {
+    const slug = String(input).trim().replace(/^https?:\/\/[^/]+\/shows\//, '').split(/[/?#]/)[0];
+    const sh = await trakt('GET', `/shows/${encodeURIComponent(slug)}`);
+    const map = store.get('showMap', {});
+    map[seriesId] = { trakt: sh.ids.trakt, slug: sh.ids.slug, title: sh.title, year: sh.year, auto: false };
+    store.set('showMap', map);
+  }
+
+  const seasonsCache = {};
+  async function getSeasons(traktId) {
+    if (!seasonsCache[traktId]) seasonsCache[traktId] = await trakt('GET', `/shows/${traktId}/seasons?extended=full,episodes`);
+    return seasonsCache[traktId];
+  }
+
+  // Retorna { ep, how, sure } ou null
+  function matchEpisode(seasons, s, e, seq) {
+    if (e == null && seq == null) return null;
+    const regular = seasons.filter((x) => x.number > 0).sort((a, b) => a.number - b.number);
+    const season = seasons.find((x) => x.number === s);
+    if (season && e != null) {
+      const ep = (season.episodes || []).find((x) => x.number === e);
+      if (ep) return { ep, how: SE(s, e), sure: true };
+    }
+    const abs = e != null ? e : seq;
+    const flat = regular.flatMap((x) => x.episodes || []);
+    const byAbs = flat.find((x) => x.number_abs === abs);
+    if (byAbs) return { ep: byAbs, how: t('abs', { n: abs }), sure: false };
+    if (abs >= 1 && abs <= flat.length) return { ep: flat[abs - 1], how: t('pos', { n: abs }), sure: false };
+    return null;
+  }
+
+  async function traktWatchedSet() {
+    const full = await trakt('GET', '/sync/watched/shows');
+    const set = new Set();
+    (full || []).forEach((w) => (w.seasons || []).forEach((s) => (s.episodes || []).forEach((e) => set.add(`${w.show.ids.trakt}:${s.number}:${e.number}`))));
+    return set;
+  }
+
+  /* =========================================================
+   * 4. Interface
+   * ========================================================= */
+  const state = { rows: [], busy: false, msg: '', onlyWatched: true, limit: '', tab: 'pending' };
+
+  // Lista da aba "Já enviados": o que este script enviou + o que já estava no Trakt (da última busca)
+  function sentEntries() {
+    const sent = store.get('sent', {});
+    const list = Object.entries(sent).map(([crId, v]) => (typeof v === 'number' ? { crId, t: v } : { crId, ...v }));
+    state.rows.filter((r) => r.done === 'inTrakt').forEach((r) => list.push({
+      series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
+      trakt: r.m ? `${SE(r.m.ep.season, r.m.ep.number)} · ${r.m.ep.title || ''}` : '', inTrakt: true,
+    }));
+    return list.sort((a, b) => new Date(b.watchedAt || b.t || 0) - new Date(a.watchedAt || a.t || 0));
+  }
+  let root;
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(L.locale) : '');
+
+  const CSS = `
+    :host{all:initial}
+    *{box-sizing:border-box;font-family:system-ui,Segoe UI,Roboto,sans-serif}
+    .fab{position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#ed1c24;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+    .panel{position:fixed;right:18px;bottom:70px;z-index:2147483647;width:min(760px,calc(100vw - 36px));max-height:80vh;overflow:auto;background:#16171c;color:#eee;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:16px;font-size:13px}
+    h2{margin:0 0 10px;font-size:16px} h3{margin:14px 0 6px;font-size:14px}
+    input[type=text],input[type=password],input[type=number]{background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:6px 8px;width:100%}
+    label{display:block;margin:6px 0 2px;color:#aaa}
+    button{background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:6px 6px 0 0;font-size:13px}
+    button.sec{background:#3a3d48} button.red{background:#b3261e} button:disabled{opacity:.5;cursor:default}
+    .msg{margin:10px 0;padding:8px;border-radius:6px;background:#24262e;white-space:pre-wrap}
+    table{width:100%;border-collapse:collapse;margin-top:4px} td{padding:3px 4px;border-top:1px solid #2a2c34;vertical-align:top}
+    .tag{font-size:11px;padding:1px 6px;border-radius:10px;white-space:nowrap}
+    .ok{background:#1f5f3a} .warn{background:#7a5a12} .bad{background:#6b1f1f} .done{background:#3a3d48}
+    .muted{color:#888} a{color:#7fb0ff}
+    .row{display:flex;gap:8px;align-items:end} .row>div{flex:1}
+    .tabs{display:flex;gap:4px;margin:12px 0 6px;border-bottom:1px solid #2a2c34}
+    .tab{background:transparent;color:#aaa;border-radius:6px 6px 0 0;margin:0}
+    .tab.on{background:#24262e;color:#fff;font-weight:600}
+    .nowrap{white-space:nowrap} .small{font-size:11px} .mini{padding:2px 8px;margin:0}
+  `;
+
+  let host;
+  function mount() {
+    log('loaded');
+    host = document.createElement('div');
+    host.id = 'cr2trakt-host';
+    (document.body || document.documentElement).appendChild(host);
+    // o site se redesenha sozinho; se o botão sumir, coloca de volta
+    setInterval(() => {
+      if (!document.getElementById('cr2trakt-host')) (document.body || document.documentElement).appendChild(host);
+    }, 1500);
+    root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${CSS}</style><button class="fab">Trakt ⇄</button><div class="panel" hidden></div>`;
+    root.querySelector('.fab').onclick = () => {
+      const p = root.querySelector('.panel');
+      p.hidden = !p.hidden;
+      if (!p.hidden) render();
+    };
+    if (pendingCode) {
+      root.querySelector('.panel').hidden = false;
+      run(async () => {
+        setMsg(t('finishing'));
+        await exchangeCode(pendingCode);
+        pendingCode = null;
+        state.msg = t('connectedMsg');
+      });
+    }
+  }
+
+  function setMsg(m) { state.msg = m; render(); }
+
+  async function run(fn) {
+    if (state.busy) return;
+    state.busy = true; render();
+    try { await fn(); } catch (e) { log(e); state.msg = '⚠️ ' + e.message; }
+    state.busy = false; render();
+  }
+
+  function render() {
+    const p = root && root.querySelector('.panel');
+    if (!p || p.hidden) return;
+    const c = cfg();
+    const connected = !!store.get('traktToken');
+    const sentCount = Object.keys(store.get('sent', {})).length;
+    let h = `<h2>Crunchyroll → Trakt</h2>`;
+
+    if (!connected) {
+      h += `<h3>${t('connectTitle')}</h3>
+        <label>Client ID</label><input type="text" id="cid" value="${esc(c.clientId)}">
+        <label>${t('redirectLabel')}</label>
+        <input type="text" id="ruri" value="${esc(redirectUri())}">
+        <button id="connect" ${state.busy ? 'disabled' : ''}>${t('connectBtn')}</button>
+        <div class="muted">${t('connectHint')} <a href="${HELP_URL}" target="_blank">${t('howTo')}</a></div>`;
+    } else {
+      h += `<div class="muted">${t('connected', { n: sentCount })}
+        <button class="sec" id="disconnect">${t('disconnect')}</button><button class="sec" id="forget">${t('forget')}</button></div>
+        <div class="row">
+          <div><label><input type="checkbox" id="onlyw" ${state.onlyWatched ? 'checked' : ''}> ${t('onlyWatched')}</label></div>
+          <div><label>${t('limit')}</label><input type="number" id="limit" min="1" value="${esc(state.limit)}"></div>
+        </div>
+        <button id="load" ${state.busy ? 'disabled' : ''}>${t('load')}</button>`;
+    }
+
+    if (state.msg) h += `<div class="msg">${esc(state.msg)}</div>`;
+
+    if (connected) {
+      const pending = state.rows.filter((r) => !r.done);
+      const sentAll = sentEntries();
+      h += `<div class="tabs">
+        <button class="tab ${state.tab === 'pending' ? 'on' : ''}" data-tab="pending">${t('tabPending', { n: pending.length })}</button>
+        <button class="tab ${state.tab === 'sent' ? 'on' : ''}" data-tab="sent">${t('tabSent', { n: sentAll.length })}</button></div>`;
+
+      if (state.tab === 'pending') {
+        if (!state.rows.length) {
+          h += `<div class="muted">${t('clickLoad')}</div>`;
+        } else if (!pending.length) {
+          h += `<div class="muted">${t('nothing')}</div>`;
+        } else {
+          const sel = pending.filter((r) => r.checked).length;
+          h += `<button id="send" ${state.busy || !sel ? 'disabled' : ''}>${t('send', { n: sel })}</button>
+            <button class="sec" id="selsure">${t('selSure')}</button>
+            <button class="sec" id="selnone">${t('selNone')}</button><table>`;
+          state.rows.forEach((r, i) => {
+            if (r.done) return;
+            let tag;
+            if (!r.m) tag = `<span class="tag bad">${t('noMatch')}</span>`;
+            else if (r.m.sure) tag = `<span class="tag ok">${t('sure')}</span>`;
+            else tag = `<span class="tag warn">${esc(t('check', { how: r.m.how }))}</span>`;
+            const sh = r.show;
+            h += `<tr>
+              <td><input type="checkbox" data-i="${i}" ${r.checked ? 'checked' : ''} ${r.m ? '' : 'disabled'}></td>
+              <td class="muted nowrap">${fmtDate(r.watchedAt)}</td>
+              <td><b>${esc(r.series)}</b><br>${esc(SE(r.season, r.ep))} · ${esc(r.epTitle)}</td>
+              <td>${sh ? `<a href="https://trakt.tv/shows/${esc(sh.slug)}" target="_blank">${esc(sh.title)}</a>` : `<span class="muted">${t('showNotFound')}</span>`}
+                ${r.m ? `<br>${esc(SE(r.m.ep.season, r.m.ep.number))} · ${esc(r.m.ep.title)}` : ''}
+                <br><a href="#" class="small" data-fix="${esc(r.seriesId)}">${t('fix')}</a></td>
+              <td>${tag}</td></tr>`;
+          });
+          h += `</table>`;
+        }
+      } else {
+        if (!sentAll.length) h += `<div class="muted">${t('noneSent')}</div>`;
+        else {
+          h += `<div class="muted">${t('unsendHint')}</div><table>`;
+          for (const e of sentAll) {
+            h += `<tr>
+              <td class="muted nowrap">${fmtDate(e.watchedAt)}</td>
+              <td><b>${esc(e.series || t('noDetails'))}</b><br>${e.season != null ? `${esc(SE(e.season, e.ep))} · ` : ''}${esc(e.epTitle || '')}</td>
+              <td>${e.trakt ? `→ ${esc(e.trakt)}` : ''}</td>
+              <td><span class="tag done">${e.inTrakt ? t('wasInTrakt') : esc(t('sentOn', { d: fmtDate(e.t) }))}</span></td>
+              <td>${e.crId && !e.inTrakt ? `<button class="sec mini" data-unsend="${esc(e.crId)}" title="${esc(t('unsendTitle'))}">↺</button>` : ''}</td></tr>`;
+          }
+          h += `</table>`;
+        }
+      }
+    }
+    p.innerHTML = h;
+    bind(p);
+  }
+
+  function bind(p) {
+    const $ = (s) => p.querySelector(s);
+    if ($('#connect')) $('#connect').onclick = () => {
+      store.set('cfg', { clientId: $('#cid').value.trim(), redirectUri: $('#ruri').value.trim() || 'https://www.crunchyroll.com/' });
+      run(startAuth);
+    };
+    if ($('#disconnect')) $('#disconnect').onclick = () => { store.del('traktToken'); state.rows = []; setMsg(t('disconnected')); };
+    if ($('#forget')) $('#forget').onclick = () => {
+      if (confirm(t('forgetConfirm'))) { store.del('sent'); setMsg(t('forgotten')); }
+    };
+    if ($('#onlyw')) $('#onlyw').onchange = (e) => { state.onlyWatched = e.target.checked; };
+    if ($('#limit')) $('#limit').onchange = (e) => { state.limit = e.target.value; };
+    if ($('#load')) $('#load').onclick = () => run(loadAndMatch);
+    if ($('#send')) $('#send').onclick = () => run(sendSelected);
+    if ($('#selsure')) $('#selsure').onclick = () => { state.rows.forEach((r) => { r.checked = !!(r.m && r.m.sure && !r.done); }); render(); };
+    if ($('#selnone')) $('#selnone').onclick = () => { state.rows.forEach((r) => { r.checked = false; }); render(); };
+    p.querySelectorAll('input[data-i]').forEach((cb) => { cb.onchange = () => { state.rows[+cb.dataset.i].checked = cb.checked; render(); }; });
+    p.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { state.tab = b.dataset.tab; render(); }; });
+    p.querySelectorAll('[data-unsend]').forEach((b) => {
+      b.onclick = () => {
+        const sent = store.get('sent', {});
+        delete sent[b.dataset.unsend];
+        store.set('sent', sent);
+        const r = state.rows.find((x) => x.crId === b.dataset.unsend);
+        if (r) { r.done = ''; r.checked = false; }
+        render();
+      };
+    });
+    p.querySelectorAll('[data-fix]').forEach((b) => {
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        const v = prompt(t('fixPrompt'));
+        if (!v) return;
+        run(async () => { await overrideShow(b.dataset.fix, v); await loadAndMatch(); });
+      };
+    });
+  }
+
+  /* =========================================================
+   * 5. Fluxo principal
+   * ========================================================= */
+  async function loadAndMatch() {
+    setMsg(t('reading'));
+    const raw = await crHistory((n) => setMsg(t('readingN', { n })), +state.limit || 0);
+
+    // normaliza, filtra e remove repetidos (fica a data mais recente)
+    const byId = new Map();
+    raw.map(normalize).filter(Boolean).filter((r) => !state.onlyWatched || r.watched).forEach((r) => {
+      const prev = byId.get(r.crId);
+      if (!prev || new Date(r.watchedAt) > new Date(prev.watchedAt)) byId.set(r.crId, r);
+    });
+    const rows = [...byId.values()].sort((a, b) => new Date(b.watchedAt) - new Date(a.watchedAt)); // mais recente primeiro
+
+    setMsg(t('checkingTrakt'));
+    const watched = await traktWatchedSet();
+    const sent = store.get('sent', {});
+
+    const seriesIds = [...new Set(rows.map((r) => r.seriesId))];
+    let n = 0;
+    for (const sid of seriesIds) {
+      n++;
+      const group = rows.filter((r) => r.seriesId === sid);
+      setMsg(t('searching', { title: group[0].series, i: n, n: seriesIds.length }));
+      let show = null;
+      try { show = await findShow(sid, group[0].series); } catch (e) { log(e); }
+      let seasons = [];
+      if (show) { try { seasons = await getSeasons(show.trakt); } catch (e) { log(e); } }
+      for (const r of group) {
+        r.show = show;
+        r.m = show ? matchEpisode(seasons, r.season, r.ep, r.seq) : null;
+        r.done = sent[r.crId] ? 'sent'
+          : r.m && watched.has(`${show.trakt}:${r.m.ep.season}:${r.m.ep.number}`) ? 'inTrakt' : '';
+        r.checked = !!(r.m && r.m.sure && !r.done);
+      }
+      await sleep(250);
+    }
+    // completa os registros antigos (da versão anterior) com nome/episódio, para a aba "Já enviados"
+    let upgraded = false;
+    for (const r of rows) {
+      if (typeof sent[r.crId] === 'number') {
+        sent[r.crId] = {
+          t: sent[r.crId], series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
+          trakt: r.m ? `${r.show ? r.show.title + ' ' : ''}${SE(r.m.ep.season, r.m.ep.number)}` : '',
+        };
+        upgraded = true;
+      }
+    }
+    if (upgraded) store.set('sent', sent);
+
+    state.rows = rows;
+    const sure = rows.filter((r) => r.checked).length;
+    const check = rows.filter((r) => r.m && !r.m.sure && !r.done).length;
+    const none = rows.filter((r) => !r.m).length;
+    state.tab = 'pending';
+    const done = rows.filter((r) => r.done).length;
+    state.msg = t('summary', { pending: rows.length - done, done, sure, check, none });
+  }
+
+  async function sendSelected() {
+    const chosen = state.rows.filter((r) => r.checked && r.m);
+    const sent = store.get('sent', {});
+    let added = 0;
+    for (let i = 0; i < chosen.length; i += 50) {
+      const chunk = chosen.slice(i, i + 50);
+      setMsg(t('sending', { i, n: chosen.length }));
+      const res = await trakt('POST', '/sync/history', {
+        episodes: chunk.map((r) => ({ ids: { trakt: r.m.ep.ids.trakt }, watched_at: r.watchedAt })),
+      });
+      added += (res && res.added && res.added.episodes) || 0;
+      chunk.forEach((r) => {
+        sent[r.crId] = {
+          t: Date.now(), series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
+          trakt: `${r.show ? r.show.title + ' ' : ''}${SE(r.m.ep.season, r.m.ep.number)}`,
+        };
+        r.done = 'sent'; r.checked = false;
+      });
+      store.set('sent', sent);
+      await sleep(1200);
+    }
+    state.msg = t('done', { n: added });
+  }
+
+  /* ---------- inicia quando a página estiver pronta ---------- */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+})();

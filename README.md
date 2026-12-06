@@ -1,0 +1,77 @@
+# Crunchyroll → Trakt
+
+🇧🇷 [Leia em português](README.pt-BR.md)
+
+A userscript that sends your **Crunchyroll watch history to [Trakt](https://trakt.tv)**.
+
+Trakt's official Streaming Scrobbler doesn't support Crunchyroll, so this script fills the gap. It reads your history directly from your Crunchyroll account, so episodes you watched on your phone or TV are picked up as well, not only those watched in the browser.
+
+## Features
+
+- 📋 **Preview before sending:** every episode is shown next to its Trakt match. Nothing is sent until you click.
+- ✅ **Confidence tags:** exact season/episode matches are pre-selected; guesses (absolute numbering) are flagged for review.
+- 🔁 **No duplicates:** episodes already on your Trakt or already sent are moved to an "Already sent" tab.
+- 🕒 **Keeps the real date** you watched each episode.
+- 🔧 **Fix wrong matches:** point any show to the right Trakt page; the choice is remembered.
+- 🌎 **English and Portuguese (Brazil)**, following your browser language.
+- 🔒 **Private:** everything stays in your browser. No server, no tracking. Your Crunchyroll password is never used.
+
+## Installation
+
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) (Chrome, Edge, Firefox, Vivaldi, Opera…).
+2. **Chromium browsers (Chrome, Edge, Vivaldi, Brave):** open the extensions page, turn on **Developer mode**, open Tampermonkey's **Details** and enable **Allow user scripts** if that option exists.
+3. Click to install: **[crunchyroll-trakt.user.js](https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js)**. Tampermonkey opens the install page.
+
+Updates are installed automatically by Tampermonkey.
+
+## Setup
+
+You need your own (free) Trakt API app. It takes about two minutes:
+
+1. Go to **[Trakt Developer → My Apps](https://app.trakt.tv/settings/apps/api/new)** while logged in to Trakt.
+2. Click **Connect GitHub** (Trakt now requires a GitHub account to create apps; it only reads your public username).
+3. Click **Create app** and fill in:
+   - **Name:** anything, e.g. `CR Sync`
+   - **Redirect URI:** `https://www.crunchyroll.com/`
+4. Save and copy the **Client ID**. (New Trakt apps use PKCE and have no Client Secret, which is expected.)
+5. Open [crunchyroll.com](https://www.crunchyroll.com) logged in, click the red **Trakt ⇄** button (bottom right), paste the Client ID and click **Save and sign in to Trakt**.
+6. Approve on Trakt. You'll be sent back to Crunchyroll, already connected.
+
+## Usage
+
+1. Click **Trakt ⇄** → **Load history and compare**.
+   Tip: on the first run, set an item limit (e.g. 30) to try it out.
+2. Review the list (newest first):
+   - 🟢 **confident:** season and episode match exactly. Pre-selected.
+   - 🟡 **review:** numbering didn't match, so the script guessed by absolute number. Not selected.
+   - 🔴 **no match:** episode not found on Trakt.
+   - Wrong show? Click **change show** and paste the correct Trakt link.
+3. Click **Send N to Trakt**.
+
+Run it again whenever you like; only new episodes appear.
+
+## Limitations
+
+- Only episodes; **movies are not supported yet**.
+- Crunchyroll and Trakt sometimes number seasons differently (split cours, absolute numbering such as One Piece). Those cases show up as 🟡 for you to check.
+- The script uses Crunchyroll's **unofficial internal API**, which can change without notice and break the script. Please [open an issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues) if that happens.
+- It syncs when you open Crunchyroll in a desktop browser, not in the background.
+
+## Troubleshooting
+
+- **Button doesn't appear:** check that Tampermonkey has *Allow user scripts* enabled and the script is turned on, then reload the page.
+- **Login fails after coming back from Trakt:** the Redirect URI in your Trakt app must be exactly `https://www.crunchyroll.com/`, the same as in the panel.
+- **Other errors:** press F12 → Console, copy the lines starting with `[CR→Trakt]`, and include them in an issue.
+
+## Privacy
+
+- Data is stored only in Tampermonkey's local storage in your browser: your Client ID, Trakt token, list of sent episodes and show matches.
+- The script only talks to `crunchyroll.com` (using your existing session) and `api.trakt.tv`.
+
+## Disclaimer
+
+This project is not affiliated with, endorsed by or connected to Crunchyroll or Trakt. Use at your own risk.
+
+## License
+
+[MIT](LICENSE)
