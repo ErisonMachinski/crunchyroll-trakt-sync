@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.1.0
+// @version      1.1.1
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -462,11 +462,28 @@
       abs: t('abs', { n: m.n }), pos: t('pos', { n: m.n }) }[m.how] || m.how;
   }
 
+  // O que você já assistiu no Trakt (visão geral da conta)
   async function traktWatchedSet() {
-    const full = await trakt('GET', '/sync/watched/shows');
     const set = new Set();
-    (full || []).forEach((w) => (w.seasons || []).forEach((s) => (s.episodes || []).forEach((e) => set.add(`${w.show.ids.trakt}:${s.number}:${e.number}`))));
+    try {
+      const full = await trakt('GET', '/sync/watched/shows');
+      const list = Array.isArray(full) ? full : [];
+      list.forEach((w) => (w.seasons || []).forEach((s) => (s.episodes || []).forEach((e) => set.add(`${w.show.ids.trakt}:${s.number}:${e.number}`))));
+      log(`Trakt watched (sync): ${list.length} shows, ${set.size} episodes`);
+    } catch (e) { log('sync/watched failed', e); }
     return set;
+  }
+
+  // Confere série por série (mais confiável que a visão geral, que pode vir incompleta ou atrasada)
+  async function addShowProgress(traktId, set) {
+    try {
+      const p = await trakt('GET', `/shows/${traktId}/progress/watched?hidden=true&specials=true&count_specials=true`);
+      let n = 0;
+      ((p && p.seasons) || []).forEach((s) => (s.episodes || []).forEach((e) => {
+        if (e.completed) { set.add(`${traktId}:${s.number}:${e.number}`); n++; }
+      }));
+      log(`Trakt progress show ${traktId}: ${n} watched episodes`);
+    } catch (e) { log('progress failed', traktId, e); }
   }
 
   /* =========================================================
@@ -718,6 +735,8 @@
     const rules = store.get('rules', {});
     const fixes = store.get('epFix', {});
     for (const r of group) { r.show = show; r.m = show ? matchEpisode(seasons, r, rules, fixes) : null; }
+    if (show && state.watched !== undefined && rows === state.rows) await addShowProgress(show.trakt, state.watched);
+    return show;
   }
 
   // esquece as correções de episódio de uma série (usado quando você troca a série)
@@ -784,7 +803,8 @@
     for (const sid of seriesIds) {
       n++;
       setMsg(t('searching', { title: rows.find((r) => r.seriesId === sid).series, i: n, n: seriesIds.length }));
-      await matchSeries(rows, sid);
+      const show = await matchSeries(rows, sid);
+      if (show) await addShowProgress(show.trakt, watched);
       await sleep(250);
     }
 

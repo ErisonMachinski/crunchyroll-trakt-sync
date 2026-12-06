@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-06
+
+- **Fix:** on a second computer, episodes already on Trakt could show up as "to send" again. The script now also checks your Trakt progress show by show, instead of relying only on the account-wide watched list.
+- Console logs (`[CR→Trakt]`) now show how many watched episodes were found, to help with bug reports.
+
 ## 1.1.0 — 2026-12-06
 
 - **Smarter matching:** episodes are now matched by air date and episode title, not only by season/episode number. Split seasons (e.g. Crunchyroll "Season 2" = second half of Trakt Season 1) are detected automatically.
