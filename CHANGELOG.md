@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — 2026-12-06
+
+- **Undo last send:** removes the last batch you sent (manually or by auto mode) from your Trakt history and puts it back in "To send".
+- **Filter:** search by name and show only items watched since a date, in "To send" and "Already sent". Select and send buttons act only on what is visible.
+- **Settings:** choose the minimum % to count as watched (default 90%; scrobble needs at least 80%) and the auto mode interval (5 min to 3 h).
+
 ## 1.6.1 — 2026-12-06
 
 - Fix: list text could appear dark on dark on some pages.

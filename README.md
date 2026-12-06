@@ -19,6 +19,8 @@ Trakt's official Streaming Scrobbler doesn't support Crunchyroll, so this script
 - 📌 **Watchlist:** add the anime and movies from your Crunchyroll watchlist to your Trakt watchlist.
 - 🔴 **Real-time scrobble (experimental):** while you watch in the browser, Trakt shows "watching now" and marks the episode at 90%.
 - ⚡ **Auto mode (optional):** when you open Crunchyroll, confident matches are sent by themselves; the button shows how many are waiting for review.
+- 🛟 **Undo:** one click removes the last batch you sent from Trakt.
+- 🔎 **Filter** by name or date, and **settings** for the watched threshold and auto mode interval.
 - 🎧 **Dub and sub merged:** watching both versions of an episode counts as one play.
 - 🌎 **English and Portuguese (Brazil)**, following your browser language.
 - 🔒 **Private:** everything stays in your browser. No server, no tracking. Your Crunchyroll password is never used.
@@ -76,7 +78,7 @@ You need your own (free) Trakt API app. It takes about two minutes:
    - 🔴 **no match:** episode not found on Trakt.
    - Wrong show? Click **change show** and paste the correct Trakt link.
    - Wrong episode? Click **fix episode**, type the right one (e.g. `S2E1`) and choose whether to apply it to the whole season.
-3. Click **Send N to Trakt**.
+3. Click **Send N to Trakt**. Sent something wrong? Click **↶ Undo last send**.
 
 With **Auto mode** on, a small notice tells you what was sent and the button shows how many items are waiting:
 

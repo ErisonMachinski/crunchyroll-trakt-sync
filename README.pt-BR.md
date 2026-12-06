@@ -19,6 +19,8 @@ O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script
 - 📌 **Watchlist:** adiciona os animes e filmes da sua lista da Crunchyroll à watchlist do Trakt.
 - 🔴 **Scrobble em tempo real (experimental):** enquanto você assiste no navegador, o Trakt mostra "assistindo agora" e marca o episódio ao chegar em 90%.
 - ⚡ **Modo automático (opcional):** ao abrir a Crunchyroll, os pares confiáveis são enviados sozinhos, e o botão mostra quantos esperam sua conferência.
+- 🛟 **Desfazer:** um clique remove do Trakt o último lote enviado.
+- 🔎 **Filtro** por nome ou data, e **ajustes** do percentual para contar como assistido e do intervalo do modo automático.
 - 🎧 **Dublado e legendado juntos:** se você viu as duas versões de um episódio, conta como uma exibição só.
 - 🌎 **Português e inglês**, conforme o idioma do navegador.
 - 🔒 **Privado:** tudo fica no seu navegador. Sem servidor e sem rastreamento. Sua senha da Crunchyroll nunca é usada.
@@ -76,7 +78,7 @@ Você precisa de um app próprio (grátis) na API do Trakt. Leva uns dois minuto
    - 🔴 **sem par:** episódio não encontrado no Trakt.
    - Série errada? Clique em **trocar série** e cole o link certo do Trakt.
    - Episódio errado? Clique em **corrigir episódio**, digite o certo (ex.: `T2E1`) e escolha se vale para a temporada inteira.
-3. Clique em **Enviar N para o Trakt**.
+3. Clique em **Enviar N para o Trakt**. Enviou algo errado? Clique em **↶ Desfazer último envio**.
 
 Com o **Modo automático** ligado, um aviso discreto mostra o que foi enviado, e o botão mostra quantos itens estão esperando:
 

@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.6.1
+// @version      1.7.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -87,7 +87,7 @@
       howTo: 'Como criar o app no Trakt',
       connected: '✅ Trakt conectado · {n} episódio(s) enviados por este script',
       disconnect: 'Desconectar', forget: 'Esquecer enviados',
-      onlyWatched: 'Só episódios assistidos até o fim (≥90%)',
+      onlyWatched: 'Só o que foi assistido até o fim (≥{pct}%)',
       limit: 'Limite de itens (vazio = tudo)',
       load: 'Buscar histórico e comparar',
       tabPending: 'Para enviar ({n})', tabSent: 'Já enviados ({n})',
@@ -110,6 +110,13 @@
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
       close: 'Fechar (Esc)',
+      filterName: 'Filtrar por nome…', since: 'desde', showing: 'Mostrando {n} de {total}', clearFilter: 'limpar filtro',
+      undo: '↶ Desfazer último envio ({n})',
+      undoConfirm: 'Remover do seu histórico do Trakt os {n} item(ns) enviados em {when}?\n\nEles voltam para "Para enviar".',
+      undone: 'Desfeito: {n} item(ns) removidos do seu histórico do Trakt.',
+      settings: 'Ajustes', thrLabel: 'Contar como assistido a partir de (%)',
+      thrHint: 'vale para o histórico e para o scrobble (no scrobble, o mínimo é 80%, exigência do Trakt)',
+      autoIntLabel: 'Intervalo mínimo do modo automático', minutes: '{n} min', hours: '{n} h',
       tools: 'Ferramentas', exportFix: 'Exportar correções', importFix: 'Importar correções', copyDiag: 'Copiar informações de erro',
       toolsHint: 'Para levar suas correções (séries/filmes trocados e regras de episódio) para outro computador: exporte aqui e importe lá.',
       exported: 'Correções copiadas! No outro computador, use "Importar correções" e cole.',
@@ -117,7 +124,7 @@
       imported: '{n} correção(ões) importadas.', importBad: 'Não reconheci esse texto. Use o que foi copiado em "Exportar correções".',
       diagCopied: 'Informações copiadas. Cole na issue do GitHub (não contém senhas nem tokens).',
       scrLabel: 'Scrobble em tempo real (experimental)',
-      scrHint: 'enquanto você assiste aqui, o Trakt mostra "assistindo agora" e marca o episódio ao chegar em 90%',
+      scrHint: 'enquanto você assiste aqui, o Trakt mostra "assistindo agora" e marca o episódio ao chegar em {pct}%',
       scrWatching: 'Trakt: assistindo agora · {label}', scrDone: 'Trakt: {label} marcado como assistido ✓',
       scrSkip: 'Trakt: não identifiquei este episódio com segurança; ele vai pelo histórico depois.',
       tabWl: 'Watchlist', wlLoad: 'Comparar watchlist',
@@ -128,7 +135,7 @@
       wlFail: 'Não consegui ler sua watchlist da Crunchyroll ({status}).',
       movie: 'Filme', movieNotFound: 'filme não encontrado', fixMovie: 'trocar filme', byGuess: 'busca',
       fixMoviePrompt: 'Cole o link do filme no Trakt (ex.: https://trakt.tv/movies/suzume-2022):',
-      autoLabel: 'Modo automático', autoHint: 'ao abrir a Crunchyroll, envia sozinho os episódios confiáveis (no máximo a cada 15 min)',
+      autoLabel: 'Modo automático', autoHint: 'ao abrir a Crunchyroll, envia sozinho os episódios confiáveis (no máximo a cada {min})',
       autoSent: '{n} enviado(s)', autoReview: '{n} para conferir',
       autoError: '⚠️ Trakt: a sincronização automática falhou. Clique para ver.',
       byDate: 'data', byTitle: 'título', byRule: 'sua regra', byManual: 'sua correção',
@@ -161,7 +168,7 @@
       howTo: 'How to create the Trakt app',
       connected: '✅ Trakt connected · {n} episode(s) sent by this script',
       disconnect: 'Disconnect', forget: 'Forget sent items',
-      onlyWatched: 'Only fully watched episodes (≥90%)',
+      onlyWatched: 'Only fully watched items (≥{pct}%)',
       limit: 'Item limit (empty = all)',
       load: 'Load history and compare',
       tabPending: 'To send ({n})', tabSent: 'Already sent ({n})',
@@ -184,6 +191,13 @@
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
       close: 'Close (Esc)',
+      filterName: 'Filter by name…', since: 'since', showing: 'Showing {n} of {total}', clearFilter: 'clear filter',
+      undo: '↶ Undo last send ({n})',
+      undoConfirm: 'Remove from your Trakt history the {n} item(s) sent on {when}?\n\nThey go back to "To send".',
+      undone: 'Undone: {n} item(s) removed from your Trakt history.',
+      settings: 'Settings', thrLabel: 'Count as watched from (%)',
+      thrHint: 'applies to history and scrobble (scrobble needs at least 80%, a Trakt requirement)',
+      autoIntLabel: 'Auto mode minimum interval', minutes: '{n} min', hours: '{n} h',
       tools: 'Tools', exportFix: 'Export fixes', importFix: 'Import fixes', copyDiag: 'Copy debug info',
       toolsHint: 'To take your fixes (changed shows/movies and episode rules) to another computer: export here and import there.',
       exported: 'Fixes copied! On the other computer, use "Import fixes" and paste.',
@@ -191,7 +205,7 @@
       imported: '{n} fix(es) imported.', importBad: "Didn't recognize that text. Use what \"Export fixes\" copied.",
       diagCopied: 'Info copied. Paste it in the GitHub issue (no passwords or tokens included).',
       scrLabel: 'Real-time scrobble (experimental)',
-      scrHint: 'while you watch here, Trakt shows "watching now" and marks the episode at 90%',
+      scrHint: 'while you watch here, Trakt shows "watching now" and marks the episode at {pct}%',
       scrWatching: 'Trakt: watching now · {label}', scrDone: 'Trakt: {label} marked as watched ✓',
       scrSkip: "Trakt: couldn't identify this episode reliably; it will go through the history sync later.",
       tabWl: 'Watchlist', wlLoad: 'Compare watchlist',
@@ -202,7 +216,7 @@
       wlFail: "Couldn't read your Crunchyroll watchlist ({status}).",
       movie: 'Movie', movieNotFound: 'movie not found', fixMovie: 'change movie', byGuess: 'search',
       fixMoviePrompt: 'Paste the movie link on Trakt (e.g. https://trakt.tv/movies/suzume-2022):',
-      autoLabel: 'Auto mode', autoHint: 'when you open Crunchyroll, confident episodes are sent automatically (at most every 15 min)',
+      autoLabel: 'Auto mode', autoHint: 'when you open Crunchyroll, confident episodes are sent automatically (at most every {min})',
       autoSent: '{n} sent', autoReview: '{n} to review',
       autoError: '⚠️ Trakt: auto sync failed. Click to see why.',
       byDate: 'air date', byTitle: 'title', byRule: 'your rule', byManual: 'your fix',
@@ -336,7 +350,7 @@
         epTitle: p.title,
         year: mm.movie_release_year || null,
         watchedAt: it.date_played,
-        watched: !!it.fully_watched || (mdur > 0 && ph / mdur >= 0.9),
+        watched: !!it.fully_watched || (mdur > 0 && ph / mdur >= threshold() / 100),
       };
     }
     const m = p.episode_metadata;
@@ -355,7 +369,7 @@
       seq: m.sequence_number,
       epTitle: p.title,
       watchedAt: it.date_played,
-      watched: !!it.fully_watched || (dur > 0 && ph / dur >= 0.9),
+      watched: !!it.fully_watched || (dur > 0 && ph / dur >= threshold() / 100),
     };
   }
 
@@ -363,6 +377,9 @@
    * 3. Trakt
    * ========================================================= */
   const cfg = () => store.get('cfg', {});
+  const threshold = () => Math.min(100, Math.max(50, +store.get('threshold', 90) || 90));
+  const autoMinutes = () => +store.get('autoMinutes', 15) || 15;
+  const fmtMinutes = (m) => (m >= 60 ? t('hours', { n: m / 60 }) : t('minutes', { n: m }));
 
   function traktReq(method, path, body, auth = true) {
     return new Promise((resolve, reject) => {
@@ -615,7 +632,16 @@
   /* =========================================================
    * 4. Interface
    * ========================================================= */
-  const state = { rows: [], wl: null, busy: false, msg: '', onlyWatched: true, limit: '', tab: 'pending' };
+  const state = { rows: [], wl: null, busy: false, msg: '', onlyWatched: true, limit: '', tab: 'pending', fq: '', fsince: '', focus: null };
+  // filtro por nome e data (vale para "Para enviar" e "Já enviados")
+  const filterOn = () => !!(state.fq || state.fsince);
+  const visible = (x) => (!state.fq || norm(`${x.series || ''} ${x.epTitle || ''}`).includes(norm(state.fq)))
+    && (!state.fsince || (x.watchedAt && new Date(x.watchedAt) >= new Date(state.fsince + 'T00:00:00')));
+  function filtersHtml(shown, total) {
+    return `<div class="filters"><input type="search" id="fq" placeholder="${esc(t('filterName'))}" value="${esc(state.fq)}">
+      <label>${t('since')} <input type="date" id="fsince" value="${esc(state.fsince)}"></label>
+      ${filterOn() ? `<span class="muted">${t('showing', { n: shown, total })} · <a href="#" id="fclear">${t('clearFilter')}</a></span>` : ''}</div>`;
+  }
 
   // Lista da aba "Já enviados": o que este script enviou + o que já estava no Trakt (da última busca)
   function sentEntries() {
@@ -648,6 +674,11 @@
     .auto input{margin-top:2px}
     details.tools{margin-top:10px;padding:6px 8px;background:#1e2027;border-radius:8px;color:#ccc}
     details.tools summary{cursor:pointer;color:#aaa}
+    .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+    .filters input[type=search]{flex:1;min-width:160px;background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:6px 8px}
+    .filters input[type=date]{background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:5px 6px;color-scheme:dark}
+    .filters label{display:inline;margin:0}
+    .set{display:flex;gap:8px;align-items:center;margin:6px 0} .set input,.set select{width:auto;background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:4px 6px}
     input[type=text],input[type=password],input[type=number]{background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:6px 8px;width:100%}
     label{display:block;margin:6px 0 2px;color:#aaa}
     button{background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:6px 6px 0 0;font-size:13px}
@@ -719,7 +750,7 @@
   // Modo automático: envia sozinho só os confiáveis, olhando o histórico recente
   async function autoSync() {
     if (!store.get('auto', false) || !store.get('traktToken') || state.busy) return;
-    if (Date.now() - store.get('lastAuto', 0) < 15 * 60 * 1000) return;
+    if (Date.now() - store.get('lastAuto', 0) < autoMinutes() * 60 * 1000) return;
     store.set('lastAuto', Date.now());
     let sentN = 0;
     let failed = false;
@@ -768,16 +799,22 @@
       h += `<div class="muted">${t('connected', { n: sentCount })}
         <button class="sec" id="disconnect">${t('disconnect')}</button><button class="sec" id="forget">${t('forget')}</button></div>
         <div class="row">
-          <div><label><input type="checkbox" id="onlyw" ${state.onlyWatched ? 'checked' : ''}> ${t('onlyWatched')}</label></div>
+          <div><label><input type="checkbox" id="onlyw" ${state.onlyWatched ? 'checked' : ''}> ${t('onlyWatched', { pct: threshold() })}</label></div>
           <div><label>${t('limit')}</label><input type="number" id="limit" min="1" value="${esc(state.limit)}"></div>
         </div>
         <button id="load" ${state.busy ? 'disabled' : ''}>${t('load')}</button>
-        <label class="auto"><input type="checkbox" id="auto" ${store.get('auto', false) ? 'checked' : ''}><span><b>${t('autoLabel')}</b>: ${t('autoHint')}</span></label>
-        <label class="auto"><input type="checkbox" id="scr" ${store.get('scrobble', false) ? 'checked' : ''}><span><b>${t('scrLabel')}</b>: ${t('scrHint')}</span></label>
+        <label class="auto"><input type="checkbox" id="auto" ${store.get('auto', false) ? 'checked' : ''}><span><b>${t('autoLabel')}</b>: ${t('autoHint', { min: fmtMinutes(autoMinutes()) })}</span></label>
+        <label class="auto"><input type="checkbox" id="scr" ${store.get('scrobble', false) ? 'checked' : ''}><span><b>${t('scrLabel')}</b>: ${t('scrHint', { pct: Math.max(80, threshold()) })}</span></label>
         <details class="tools"><summary>${t('tools')}</summary>
           <div class="muted">${t('toolsHint')}</div>
           <button class="sec" id="exportfix">${t('exportFix')}</button><button class="sec" id="importfix">${t('importFix')}</button>
-          <button class="sec" id="diag">${t('copyDiag')}</button></details>`;
+          <button class="sec" id="diag">${t('copyDiag')}</button></details>
+        <details class="tools"><summary>${t('settings')}</summary>
+          <div class="set"><label for="thr">${t('thrLabel')}</label><input type="number" id="thr" min="50" max="100" step="5" value="${threshold()}"></div>
+          <div class="muted">${t('thrHint')}</div>
+          <div class="set"><label for="autoint">${t('autoIntLabel')}</label><select id="autoint">${[5, 15, 30, 60, 180].map((m) => `<option value="${m}" ${m === autoMinutes() ? 'selected' : ''}>${fmtMinutes(m)}</option>`).join('')}</select></div>
+        </details>
+        ${store.get('lastBatch') ? `<button class="sec" id="undo" ${state.busy ? 'disabled' : ''}>${t('undo', { n: store.get('lastBatch').items.length })}</button>` : ''}`;
     }
 
     if (state.msg) h += `<div class="msg">${esc(state.msg)}</div>`;
@@ -796,12 +833,14 @@
         } else if (!pending.length) {
           h += `<div class="muted">${t('nothing')}</div>`;
         } else {
-          const sel = pending.filter((r) => r.checked).length;
+          const shown = pending.filter(visible);
+          const sel = shown.filter((r) => r.checked).length;
+          h += filtersHtml(shown.length, pending.length);
           h += `<button id="send" ${state.busy || !sel ? 'disabled' : ''}>${t('send', { n: sel })}</button>
             <button class="sec" id="selsure">${t('selSure')}</button>
             <button class="sec" id="selnone">${t('selNone')}</button><table>`;
           state.rows.forEach((r, i) => {
-            if (r.done) return;
+            if (r.done || !visible(r)) return;
             let tag;
             if (!r.m) tag = `<span class="tag bad">${t('noMatch')}</span>`;
             else if (r.m.sure) tag = `<span class="tag ok">${t('sure')}${r.m.how !== 'se' ? ' · ' + esc(howLabel(r.m)) : ''}</span>`;
@@ -844,8 +883,10 @@
       } else {
         if (!sentAll.length) h += `<div class="muted">${t('noneSent')}</div>`;
         else {
+          const shownSent = sentAll.filter(visible);
+          h += filtersHtml(shownSent.length, sentAll.length);
           h += `<div class="muted">${t('unsendHint')}</div><table>`;
-          for (const e of sentAll) {
+          for (const e of shownSent) {
             h += `<tr>
               <td class="muted nowrap">${fmtDate(e.watchedAt)}</td>
               <td><b>${e.kind === 'movie' ? '🎬 ' : ''}${esc(e.series || t('noDetails'))}</b><br>${e.season != null ? `${esc(SE(e.season, e.ep))} · ` : ''}${esc(e.epTitle || '')}</td>
@@ -859,6 +900,11 @@
     }
     p.innerHTML = h;
     bind(p);
+    if (state.focus) {
+      const el = p.querySelector('#' + state.focus.id);
+      if (el) { el.focus(); try { el.setSelectionRange(state.focus.pos, state.focus.pos); } catch (_) { /* date */ } }
+      state.focus = null;
+    }
   }
 
   function bind(p) {
@@ -885,9 +931,18 @@
     if ($('#onlyw')) $('#onlyw').onchange = (e) => { state.onlyWatched = e.target.checked; };
     if ($('#limit')) $('#limit').onchange = (e) => { state.limit = e.target.value; };
     if ($('#load')) $('#load').onclick = () => run(loadAndMatch);
-    if ($('#send')) $('#send').onclick = () => run(sendSelected);
-    if ($('#selsure')) $('#selsure').onclick = () => { state.rows.forEach((r) => { r.checked = !!(r.m && r.m.sure && !r.done); }); render(); };
-    if ($('#selnone')) $('#selnone').onclick = () => { state.rows.forEach((r) => { r.checked = false; }); render(); };
+    if ($('#send')) $('#send').onclick = () => run(() => sendSelected(true));
+    if ($('#selsure')) $('#selsure').onclick = () => { state.rows.forEach((r) => { if (visible(r)) r.checked = !!(r.m && r.m.sure && !r.done); }); render(); };
+    if ($('#selnone')) $('#selnone').onclick = () => { state.rows.forEach((r) => { if (visible(r)) r.checked = false; }); render(); };
+    if ($('#fq')) $('#fq').oninput = (e) => { state.fq = e.target.value; state.focus = { id: 'fq', pos: e.target.selectionStart }; render(); };
+    if ($('#fsince')) $('#fsince').onchange = (e) => { state.fsince = e.target.value; render(); };
+    if ($('#fclear')) $('#fclear').onclick = (e) => { e.preventDefault(); state.fq = ''; state.fsince = ''; render(); };
+    if ($('#thr')) $('#thr').onchange = (e) => { store.set('threshold', Math.min(100, Math.max(50, +e.target.value || 90))); render(); };
+    if ($('#autoint')) $('#autoint').onchange = (e) => { store.set('autoMinutes', +e.target.value); render(); };
+    if ($('#undo')) $('#undo').onclick = () => {
+      const lb = store.get('lastBatch');
+      if (lb && confirm(t('undoConfirm', { n: lb.items.length, when: new Date(lb.t).toLocaleString(L.locale) }))) run(undoLastBatch);
+    };
     p.querySelectorAll('input[data-i]').forEach((cb) => { cb.onchange = () => { state.rows[+cb.dataset.i].checked = cb.checked; render(); }; });
     p.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { state.tab = b.dataset.tab; render(); }; });
     if ($('#wlload')) $('#wlload').onclick = () => run(loadWatchlist);
@@ -1181,7 +1236,10 @@
     if (scr.state === 'stopped') return;
     if (type === 'play' && scr.state !== 'playing') { scr.state = 'playing'; scrobble('start', prog); }
     else if (type === 'pause' && scr.state === 'playing') { scr.state = 'paused'; scrobble('pause', prog); }
-    else if (type === 'ended' || (type === 'timeupdate' && prog >= 90)) { scr.state = 'stopped'; scrobble('stop', Math.max(prog, 90)); }
+    else {
+      const thr = Math.max(80, threshold());
+      if (type === 'ended' || (type === 'timeupdate' && prog >= thr)) { scr.state = 'stopped'; scrobble('stop', Math.max(prog, thr)); }
+    }
   }
 
   function startScrobbleWatcher() {
@@ -1292,9 +1350,33 @@
     state.msg = t('wlDone', { n: added });
   }
 
-  async function sendSelected() {
-    const chosen = state.rows.filter((r) => r.checked && r.m);
+  // desfaz o último lote enviado (manual, automático ou de scrobble não entra)
+  async function undoLastBatch() {
+    const lb = store.get('lastBatch');
+    if (!lb) return;
+    const body = {};
+    const eps = lb.items.filter((x) => x.kind !== 'movie');
+    const mvs = lb.items.filter((x) => x.kind === 'movie');
+    if (eps.length) body.episodes = eps.map((x) => ({ ids: { trakt: x.trakt } }));
+    if (mvs.length) body.movies = mvs.map((x) => ({ ids: { trakt: x.trakt } }));
+    const res = await trakt('POST', '/sync/history/remove', body);
+    const n = ((res && res.deleted && res.deleted.episodes) || 0) + ((res && res.deleted && res.deleted.movies) || 0);
     const sent = store.get('sent', {});
+    lb.items.forEach((x) => {
+      delete sent[x.crId];
+      const r = state.rows.find((y) => y.crId === x.crId);
+      if (r) { r.done = ''; r.checked = false; }
+    });
+    store.set('sent', sent);
+    store.del('lastBatch');
+    state.tab = 'pending';
+    state.msg = t('undone', { n });
+  }
+
+  async function sendSelected(useFilter = false) {
+    const chosen = state.rows.filter((r) => r.checked && r.m && !r.done && (!useFilter || visible(r)));
+    const sent = store.get('sent', {});
+    const batch = { t: Date.now(), items: [] };
     let added = 0;
     for (let i = 0; i < chosen.length; i += 50) {
       const chunk = chosen.slice(i, i + 50);
@@ -1311,9 +1393,11 @@
           t: Date.now(), kind: r.kind, series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
           trakt: traktLabel(r, true),
         };
+        batch.items.push({ crId: r.crId, kind: r.kind, trakt: isMovie(r) ? r.m.movie.trakt : r.m.ep.ids.trakt });
         r.done = 'sent'; r.checked = false;
       });
       store.set('sent', sent);
+      store.set('lastBatch', batch);
       await sleep(1200);
     }
     state.msg = t('done', { n: added });
