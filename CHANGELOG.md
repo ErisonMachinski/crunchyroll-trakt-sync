@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-06
+
+- **Auto mode** (off by default, toggle in the panel): when you open Crunchyroll, the script checks your recent history and sends confident matches by itself, at most every 15 minutes. A small notice shows what was sent; click it to open the panel.
+- Fallback for browsers without `crypto.randomUUID`.
+- **Counter on the button:** "Trakt ⇄ 2" when episodes are waiting for your review.
+
 ## 1.1.2 — 2026-12-06
 
 - Close button (✕) in the panel header; the **Esc** key also closes it.

@@ -14,6 +14,7 @@ O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script
 - 🔁 **Sem duplicatas:** o que já está no seu Trakt ou já foi enviado vai para a aba "Já enviados".
 - 🕒 **Mantém a data real** em que você assistiu cada episódio.
 - 🔧 **Corrige pares errados:** você aponta a série para a página certa do Trakt, ou corrige um episódio e aplica a mesma regra à temporada inteira. As correções ficam salvas.
+- ⚡ **Modo automático (opcional):** ao abrir a Crunchyroll, os pares confiáveis são enviados sozinhos, e o botão mostra quantos esperam sua conferência.
 - 🎧 **Dublado e legendado juntos:** se você viu as duas versões de um episódio, conta como uma exibição só.
 - 🌎 **Português e inglês**, conforme o idioma do navegador.
 - 🔒 **Privado:** tudo fica no seu navegador. Sem servidor e sem rastreamento. Sua senha da Crunchyroll nunca é usada.
@@ -71,7 +72,7 @@ Você precisa de um app próprio (grátis) na API do Trakt. Leva uns dois minuto
    - Episódio errado? Clique em **corrigir episódio**, digite o certo (ex.: `T2E1`) e escolha se vale para a temporada inteira.
 3. Clique em **Enviar N para o Trakt**.
 
-Rode de novo quando quiser: só aparecem os episódios novos.
+Rode de novo quando quiser: só aparecem os episódios novos. Ou ligue o **Modo automático** no painel e deixe rodar sozinho.
 
 ## Limitações
 

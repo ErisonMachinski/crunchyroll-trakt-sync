@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.1.2
+// @version      1.2.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -86,6 +86,9 @@
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
       close: 'Fechar (Esc)',
+      autoLabel: 'Modo automático', autoHint: 'ao abrir a Crunchyroll, envia sozinho os episódios confiáveis (no máximo a cada 15 min)',
+      autoSent: '{n} enviado(s)', autoReview: '{n} para conferir',
+      autoError: '⚠️ Trakt: a sincronização automática falhou. Clique para ver.',
       byDate: 'data', byTitle: 'título', byRule: 'sua regra', byManual: 'sua correção',
       fixEp: 'corrigir episódio',
       fixEpPrompt: 'Qual é o episódio certo no Trakt? Digite temporada e episódio (ex.: T2E1).\nNa Crunchyroll este é: {cur}',
@@ -139,6 +142,9 @@
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
       close: 'Close (Esc)',
+      autoLabel: 'Auto mode', autoHint: 'when you open Crunchyroll, confident episodes are sent automatically (at most every 15 min)',
+      autoSent: '{n} sent', autoReview: '{n} to review',
+      autoError: '⚠️ Trakt: auto sync failed. Click to see why.',
       byDate: 'air date', byTitle: 'title', byRule: 'your rule', byManual: 'your fix',
       fixEp: 'fix episode',
       fixEpPrompt: 'Which is the right episode on Trakt? Type season and episode (e.g. S2E1).\nOn Crunchyroll this is: {cur}',
@@ -187,7 +193,11 @@
    * ========================================================= */
   function deviceId() {
     let id = store.get('deviceId');
-    if (!id) { id = crypto.randomUUID(); store.set('deviceId', id); }
+    if (!id) {
+      id = crypto.randomUUID ? crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); });
+      store.set('deviceId', id);
+    }
     return id;
   }
 
@@ -518,6 +528,10 @@
     .head h2{margin:0}
     .close{background:transparent;color:#aaa;font-size:20px;line-height:1;padding:2px 8px;margin:0;border-radius:6px}
     .close:hover{background:#2a2c34;color:#fff}
+    .badge{background:#fff;color:#ed1c24;border-radius:10px;padding:0 7px;margin-left:6px;font-size:12px;font-weight:700}
+    .toast{position:fixed;right:18px;bottom:66px;z-index:2147483646;background:#16171c;color:#eee;padding:9px 13px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:13px;cursor:pointer;max-width:340px}
+    .auto{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;padding:8px;background:#1e2027;border-radius:8px;color:#ccc;cursor:pointer}
+    .auto input{margin-top:2px}
     input[type=text],input[type=password],input[type=number]{background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:6px 8px;width:100%}
     label{display:block;margin:6px 0 2px;color:#aaa}
     button{background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:6px 6px 0 0;font-size:13px}
@@ -545,7 +559,8 @@
       if (!document.getElementById('cr2trakt-host')) (document.body || document.documentElement).appendChild(host);
     }, 1500);
     root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${CSS}</style><button class="fab">Trakt ⇄</button><div class="panel" hidden></div>`;
+    root.innerHTML = `<style>${CSS}</style><div class="toast" hidden></div><button class="fab">Trakt ⇄</button><div class="panel" hidden></div>`;
+    root.querySelector('.toast').onclick = () => { root.querySelector('.toast').hidden = true; root.querySelector('.panel').hidden = false; render(); };
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !root.querySelector('.panel').hidden) closePanel();
     });
@@ -562,7 +577,48 @@
         pendingCode = null;
         state.msg = t('connectedMsg');
       });
+    } else {
+      setTimeout(autoSync, 4000);
     }
+  }
+
+  // contador no botão: itens esperando você (para conferir ou sem par)
+  function updateBadge() {
+    const fab = root && root.querySelector('.fab');
+    if (!fab) return;
+    const n = state.rows.filter((r) => !r.done).length;
+    fab.innerHTML = 'Trakt ⇄' + (n ? `<span class="badge">${n}</span>` : '');
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = root.querySelector('.toast');
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 12000);
+  }
+
+  // Modo automático: envia sozinho só os confiáveis, olhando o histórico recente
+  async function autoSync() {
+    if (!store.get('auto', false) || !store.get('traktToken') || state.busy) return;
+    if (Date.now() - store.get('lastAuto', 0) < 15 * 60 * 1000) return;
+    store.set('lastAuto', Date.now());
+    let sentN = 0;
+    let failed = false;
+    await run(async () => {
+      try {
+        await loadAndMatch(100);
+        if (state.rows.some((r) => r.checked)) sentN = await sendSelected();
+      } catch (e) { failed = true; throw e; }
+    });
+    const review = state.rows.filter((r) => !r.done).length;
+    log(`auto sync: ${sentN} sent, ${review} to review${failed ? ' (failed)' : ''}`);
+    if (failed) { toast(t('autoError')); return; }
+    const parts = [];
+    if (sentN) parts.push(t('autoSent', { n: sentN }));
+    if (review) parts.push(t('autoReview', { n: review }));
+    if (parts.length) toast('Trakt: ' + parts.join(' · '));
   }
 
   function closePanel() { root.querySelector('.panel').hidden = true; }
@@ -576,6 +632,7 @@
   }
 
   function render() {
+    updateBadge();
     const p = root && root.querySelector('.panel');
     if (!p || p.hidden) return;
     const c = cfg();
@@ -597,7 +654,8 @@
           <div><label><input type="checkbox" id="onlyw" ${state.onlyWatched ? 'checked' : ''}> ${t('onlyWatched')}</label></div>
           <div><label>${t('limit')}</label><input type="number" id="limit" min="1" value="${esc(state.limit)}"></div>
         </div>
-        <button id="load" ${state.busy ? 'disabled' : ''}>${t('load')}</button>`;
+        <button id="load" ${state.busy ? 'disabled' : ''}>${t('load')}</button>
+        <label class="auto"><input type="checkbox" id="auto" ${store.get('auto', false) ? 'checked' : ''}><span><b>${t('autoLabel')}</b>: ${t('autoHint')}</span></label>`;
     }
 
     if (state.msg) h += `<div class="msg">${esc(state.msg)}</div>`;
@@ -660,6 +718,7 @@
   function bind(p) {
     const $ = (s) => p.querySelector(s);
     if ($('#close')) $('#close').onclick = closePanel;
+    if ($('#auto')) $('#auto').onchange = (e) => { store.set('auto', e.target.checked); if (e.target.checked) store.del('lastAuto'); };
     if ($('#connect')) $('#connect').onclick = () => {
       store.set('cfg', { clientId: $('#cid').value.trim(), redirectUri: $('#ruri').value.trim() || 'https://www.crunchyroll.com/' });
       run(startAuth);
@@ -794,9 +853,9 @@
     });
   }
 
-  async function loadAndMatch() {
+  async function loadAndMatch(limitOverride) {
     setMsg(t('reading'));
-    const raw = await crHistory((n) => setMsg(t('readingN', { n })), +state.limit || 0);
+    const raw = await crHistory((n) => setMsg(t('readingN', { n })), limitOverride || +state.limit || 0);
 
     // normaliza, filtra e remove repetidos (fica a data mais recente)
     const byId = new Map();
@@ -862,6 +921,7 @@
       await sleep(1200);
     }
     state.msg = t('done', { n: added });
+    return added;
   }
 
   /* ---------- inicia quando a página estiver pronta ---------- */
