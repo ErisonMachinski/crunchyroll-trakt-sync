@@ -2,7 +2,7 @@
 
 🇺🇸 [Read in English](README.md)
 
-Um userscript que envia seu **histórico da Crunchyroll para o [Trakt](https://trakt.tv)**.
+Um userscript que envia seu **histórico da Crunchyroll para o [Trakt](https://trakt.tv)**: episódios e filmes.
 
 O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script cobre essa lacuna. Ele lê o histórico direto da sua conta da Crunchyroll, então também pega o que você assistiu no celular ou na TV, não só no navegador.
 
@@ -76,7 +76,6 @@ Rode de novo quando quiser: só aparecem os episódios novos. Ou ligue o **Modo 
 
 ## Limitações
 
-- Só episódios: **filmes ainda não são suportados**.
 - A Crunchyroll e o Trakt às vezes numeram temporadas de jeitos diferentes. A maioria dos casos se resolve pela data ou pelo título; o resto aparece como 🟡 e pode ser corrigido uma vez por temporada.
 - O script usa a **API interna não oficial** da Crunchyroll, que pode mudar sem aviso e quebrar o script. Se isso acontecer, [abra uma issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues).
 - Ele sincroniza quando você abre a Crunchyroll num navegador de computador, não em segundo plano.

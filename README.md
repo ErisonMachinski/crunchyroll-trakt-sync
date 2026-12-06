@@ -2,7 +2,7 @@
 
 🇧🇷 [Leia em português](README.pt-BR.md)
 
-A userscript that sends your **Crunchyroll watch history to [Trakt](https://trakt.tv)**.
+A userscript that sends your **Crunchyroll watch history to [Trakt](https://trakt.tv)**: episodes and movies.
 
 Trakt's official Streaming Scrobbler doesn't support Crunchyroll, so this script fills the gap. It reads your history directly from your Crunchyroll account, so episodes you watched on your phone or TV are picked up as well, not only those watched in the browser.
 
@@ -76,7 +76,6 @@ Run it again whenever you like; only new episodes appear. Or turn on **Auto mode
 
 ## Limitations
 
-- Only episodes; **movies are not supported yet**.
 - Crunchyroll and Trakt sometimes number seasons differently. Most cases are solved by air date or title; the rest show up as 🟡 and can be fixed once per season.
 - The script uses Crunchyroll's **unofficial internal API**, which can change without notice and break the script. Please [open an issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues) if that happens.
 - It syncs when you open Crunchyroll in a desktop browser, not in the background.

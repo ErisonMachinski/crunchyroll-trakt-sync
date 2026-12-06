@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.2.0
+// @version      1.3.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -86,6 +86,8 @@
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
       close: 'Fechar (Esc)',
+      movie: 'Filme', movieNotFound: 'filme não encontrado', fixMovie: 'trocar filme', byGuess: 'busca',
+      fixMoviePrompt: 'Cole o link do filme no Trakt (ex.: https://trakt.tv/movies/suzume-2022):',
       autoLabel: 'Modo automático', autoHint: 'ao abrir a Crunchyroll, envia sozinho os episódios confiáveis (no máximo a cada 15 min)',
       autoSent: '{n} enviado(s)', autoReview: '{n} para conferir',
       autoError: '⚠️ Trakt: a sincronização automática falhou. Clique para ver.',
@@ -142,6 +144,8 @@
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
       close: 'Close (Esc)',
+      movie: 'Movie', movieNotFound: 'movie not found', fixMovie: 'change movie', byGuess: 'search',
+      fixMoviePrompt: 'Paste the movie link on Trakt (e.g. https://trakt.tv/movies/suzume-2022):',
       autoLabel: 'Auto mode', autoHint: 'when you open Crunchyroll, confident episodes are sent automatically (at most every 15 min)',
       autoSent: '{n} sent', autoReview: '{n} to review',
       autoError: '⚠️ Trakt: auto sync failed. Click to see why.',
@@ -264,11 +268,26 @@
 
   function normalize(it) {
     const p = it.panel || {};
-    const m = p.episode_metadata;
-    if (!m) return null; // filmes/outros: ainda não suportado
-    const dur = m.duration_ms || 0;
     const ph = (it.playhead || 0) * 1000;
+    if (p.type === 'movie' || p.movie_metadata) {
+      const mm = p.movie_metadata || {};
+      const mdur = mm.duration_ms || 0;
+      return {
+        kind: 'movie',
+        crId: p.id || it.id,
+        seriesId: 'movie:' + (mm.movie_listing_id || p.id || it.id),
+        series: mm.movie_listing_title || p.title,
+        epTitle: p.title,
+        year: mm.movie_release_year || null,
+        watchedAt: it.date_played,
+        watched: !!it.fully_watched || (mdur > 0 && ph / mdur >= 0.9),
+      };
+    }
+    const m = p.episode_metadata;
+    if (!m) return null; // outros tipos: ignorados
+    const dur = m.duration_ms || 0;
     return {
+      kind: 'episode',
       crId: p.id || it.id,
       seriesId: m.series_id,
       series: m.series_title,
@@ -417,6 +436,45 @@
     store.set('showMap', map);
   }
 
+  async function findMovie(key, title, year) {
+    const map = store.get('movieMap', {});
+    if (map[key]) return map[key];
+    const res = await trakt('GET', `/search/movie?query=${encodeURIComponent(title)}&limit=5`);
+    if (!res || !res.length) return null;
+    const tk = norm(title);
+    const best = res.find((r) => norm(r.movie.title) === tk && (!year || r.movie.year === year))
+      || res.find((r) => norm(r.movie.title) === tk) || res[0];
+    const mv = { movie: true, trakt: best.movie.ids.trakt, slug: best.movie.ids.slug, title: best.movie.title, year: best.movie.year,
+      exact: norm(best.movie.title) === tk, auto: true };
+    map[key] = mv;
+    store.set('movieMap', map);
+    return mv;
+  }
+
+  async function overrideMovie(key, input) {
+    const slug = String(input).trim().replace(/^https?:\/\/[^/]+\/movies\//, '').split(/[/?#]/)[0];
+    const mv = await trakt('GET', `/movies/${encodeURIComponent(slug)}`);
+    const map = store.get('movieMap', {});
+    map[key] = { movie: true, trakt: mv.ids.trakt, slug: mv.ids.slug, title: mv.title, year: mv.year, exact: true, auto: false };
+    store.set('movieMap', map);
+  }
+
+  async function traktWatchedMovies(set) {
+    try {
+      const list = await trakt('GET', '/sync/watched/movies');
+      (Array.isArray(list) ? list : []).forEach((w) => set.add('movie:' + w.movie.ids.trakt));
+      log(`Trakt watched movies: ${Array.isArray(list) ? list.length : 0}`);
+    } catch (e) { log('sync/watched/movies failed', e); }
+  }
+
+  // helpers que tratam episódio e filme do mesmo jeito
+  const isMovie = (r) => r.kind === 'movie';
+  const traktKey = (r) => (isMovie(r) ? 'm' + r.m.movie.trakt : 'e' + r.m.ep.ids.trakt);
+  const inTrakt = (r, watched) => (isMovie(r) ? watched.has('movie:' + r.m.movie.trakt)
+    : !!r.show && watched.has(`${r.show.trakt}:${r.m.ep.season}:${r.m.ep.number}`));
+  const traktLabel = (r, withShow) => (isMovie(r) ? `${r.m.movie.title}${r.m.movie.year ? ` (${r.m.movie.year})` : ''}`
+    : `${withShow && r.show ? r.show.title + ' ' : ''}${SE(r.m.ep.season, r.m.ep.number)}`);
+
   const seasonsCache = {};
   async function getSeasons(traktId) {
     if (!seasonsCache[traktId]) seasonsCache[traktId] = await trakt('GET', `/shows/${traktId}/seasons?extended=full,episodes`);
@@ -470,7 +528,7 @@
   }
 
   function howLabel(m) {
-    return { se: SE(m.ep.season, m.ep.number), date: t('byDate'), title: t('byTitle'), rule: t('byRule'), manual: t('byManual'),
+    return { se: m.ep ? SE(m.ep.season, m.ep.number) : '', date: t('byDate'), title: t('byTitle'), rule: t('byRule'), manual: t('byManual'), guess: t('byGuess'),
       abs: t('abs', { n: m.n }), pos: t('pos', { n: m.n }) }[m.how] || m.how;
   }
 
@@ -508,8 +566,8 @@
     const sent = store.get('sent', {});
     const list = Object.entries(sent).map(([crId, v]) => (typeof v === 'number' ? { crId, t: v } : { crId, ...v }));
     state.rows.filter((r) => r.done === 'inTrakt').forEach((r) => list.push({
-      series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
-      trakt: r.m ? `${SE(r.m.ep.season, r.m.ep.number)} · ${r.m.ep.title || ''}` : '', inTrakt: true,
+      kind: r.kind, series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
+      trakt: r.m ? (isMovie(r) ? traktLabel(r) : `${SE(r.m.ep.season, r.m.ep.number)} · ${r.m.ep.title || ''}`) : '', inTrakt: true,
     }));
     return list.sort((a, b) => new Date(b.watchedAt || b.t || 0) - new Date(a.watchedAt || a.t || 0));
   }
@@ -687,10 +745,13 @@
             h += `<tr>
               <td><input type="checkbox" data-i="${i}" ${r.checked ? 'checked' : ''} ${r.m ? '' : 'disabled'}></td>
               <td class="muted nowrap">${fmtDate(r.watchedAt)}</td>
-              <td><b>${esc(r.series)}</b><br>${esc(SE(r.season, r.ep))} · ${esc(r.epTitle)}</td>
-              <td>${sh ? `<a href="https://trakt.tv/shows/${esc(sh.slug)}" target="_blank">${esc(sh.title)}</a>` : `<span class="muted">${t('showNotFound')}</span>`}
-                ${r.m ? `<br>${esc(SE(r.m.ep.season, r.m.ep.number))} · ${esc(r.m.ep.title)}` : ''}
-                <br><a href="#" class="small" data-fix="${esc(r.seriesId)}">${t('fix')}</a> · <a href="#" class="small" data-fixep="${i}">${t('fixEp')}</a></td>
+              <td>${isMovie(r) ? `<b>🎬 ${esc(r.series)}</b><br>${t('movie')}` : `<b>${esc(r.series)}</b><br>${esc(SE(r.season, r.ep))} · ${esc(r.epTitle)}`}</td>
+              <td>${isMovie(r)
+                ? `${sh ? `<a href="https://trakt.tv/movies/${esc(sh.slug)}" target="_blank">${esc(traktLabel(r))}</a>` : `<span class="muted">${t('movieNotFound')}</span>`}
+                   <br><a href="#" class="small" data-fixmovie="${esc(r.seriesId)}">${t('fixMovie')}</a>`
+                : `${sh ? `<a href="https://trakt.tv/shows/${esc(sh.slug)}" target="_blank">${esc(sh.title)}</a>` : `<span class="muted">${t('showNotFound')}</span>`}
+                   ${r.m ? `<br>${esc(SE(r.m.ep.season, r.m.ep.number))} · ${esc(r.m.ep.title)}` : ''}
+                   <br><a href="#" class="small" data-fix="${esc(r.seriesId)}">${t('fix')}</a> · <a href="#" class="small" data-fixep="${i}">${t('fixEp')}</a>`}</td>
               <td>${tag}</td></tr>`;
           });
           h += `</table>`;
@@ -702,7 +763,7 @@
           for (const e of sentAll) {
             h += `<tr>
               <td class="muted nowrap">${fmtDate(e.watchedAt)}</td>
-              <td><b>${esc(e.series || t('noDetails'))}</b><br>${e.season != null ? `${esc(SE(e.season, e.ep))} · ` : ''}${esc(e.epTitle || '')}</td>
+              <td><b>${e.kind === 'movie' ? '🎬 ' : ''}${esc(e.series || t('noDetails'))}</b><br>${e.season != null ? `${esc(SE(e.season, e.ep))} · ` : ''}${esc(e.epTitle || '')}</td>
               <td>${e.trakt ? `→ ${esc(e.trakt)}` : ''}</td>
               <td><span class="tag done">${e.inTrakt ? t('wasInTrakt') : esc(t('sentOn', { d: fmtDate(e.t) }))}</span></td>
               <td>${e.crId && !e.inTrakt ? `<button class="sec mini" data-unsend="${esc(e.crId)}" title="${esc(t('unsendTitle'))}">↺</button>` : ''}</td></tr>`;
@@ -760,6 +821,20 @@
         });
       };
     });
+    p.querySelectorAll('[data-fixmovie]').forEach((b) => {
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        const v = prompt(t('fixMoviePrompt'));
+        if (!v) return;
+        run(async () => {
+          const key = b.dataset.fixmovie;
+          await overrideMovie(key, v);
+          await matchSeries(state.rows, key);
+          finalize(key);
+          summarize();
+        });
+      };
+    });
     p.querySelectorAll('[data-fixep]').forEach((b) => {
       b.onclick = (ev) => {
         ev.preventDefault();
@@ -798,6 +873,12 @@
    * ========================================================= */
   async function matchSeries(rows, sid) {
     const group = rows.filter((r) => r.seriesId === sid);
+    if (isMovie(group[0])) {
+      let mv = null;
+      try { mv = await findMovie(sid, group[0].series, group[0].year); } catch (e) { log(e); }
+      for (const r of group) { r.show = mv; r.m = mv ? { movie: mv, how: mv.exact ? 'title' : 'guess', sure: !!mv.exact } : null; }
+      return null; // filmes não têm progresso por série
+    }
     let show = null;
     try { show = await findShow(sid, group[0].series); } catch (e) { log(e); }
     let seasons = [];
@@ -825,15 +906,14 @@
     const watched = state.watched || new Set();
     const rows = state.rows;
     for (const r of rows) {
-      r.done = sent[r.crId] ? 'sent'
-        : r.m && r.show && watched.has(`${r.show.trakt}:${r.m.ep.season}:${r.m.ep.number}`) ? 'inTrakt' : '';
+      r.done = sent[r.crId] ? 'sent' : r.m && inTrakt(r, watched) ? 'inTrakt' : '';
     }
     // dublado e legendado do mesmo episódio = um item só (fica o assistido mais recentemente)
-    const seen = new Set(rows.filter((r) => r.done && r.m).map((r) => r.m.ep.ids.trakt));
+    const seen = new Set(rows.filter((r) => r.done && r.m).map(traktKey));
     for (const r of rows) {
       if (r.done || !r.m) continue;
-      if (seen.has(r.m.ep.ids.trakt)) r.done = 'dup';
-      else seen.add(r.m.ep.ids.trakt);
+      if (seen.has(traktKey(r))) r.done = 'dup';
+      else seen.add(traktKey(r));
     }
     for (const r of rows) {
       if (r.done) r.checked = false;
@@ -867,6 +947,7 @@
 
     setMsg(t('checkingTrakt'));
     const watched = await traktWatchedSet();
+    if (rows.some(isMovie)) await traktWatchedMovies(watched);
 
     const seriesIds = [...new Set(rows.map((r) => r.seriesId))];
     let n = 0;
@@ -884,8 +965,8 @@
     for (const r of rows) {
       if (typeof sent[r.crId] === 'number') {
         sent[r.crId] = {
-          t: sent[r.crId], series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
-          trakt: r.m ? `${r.show ? r.show.title + ' ' : ''}${SE(r.m.ep.season, r.m.ep.number)}` : '',
+          t: sent[r.crId], kind: r.kind, series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
+          trakt: r.m ? traktLabel(r, true) : '',
         };
         upgraded = true;
       }
@@ -906,14 +987,17 @@
     for (let i = 0; i < chosen.length; i += 50) {
       const chunk = chosen.slice(i, i + 50);
       setMsg(t('sending', { i, n: chosen.length }));
-      const res = await trakt('POST', '/sync/history', {
-        episodes: chunk.map((r) => ({ ids: { trakt: r.m.ep.ids.trakt }, watched_at: r.watchedAt })),
-      });
-      added += (res && res.added && res.added.episodes) || 0;
+      const body = {};
+      const eps = chunk.filter((r) => !isMovie(r));
+      const mvs = chunk.filter(isMovie);
+      if (eps.length) body.episodes = eps.map((r) => ({ ids: { trakt: r.m.ep.ids.trakt }, watched_at: r.watchedAt }));
+      if (mvs.length) body.movies = mvs.map((r) => ({ ids: { trakt: r.m.movie.trakt }, watched_at: r.watchedAt }));
+      const res = await trakt('POST', '/sync/history', body);
+      added += ((res && res.added && res.added.episodes) || 0) + ((res && res.added && res.added.movies) || 0);
       chunk.forEach((r) => {
         sent[r.crId] = {
-          t: Date.now(), series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
-          trakt: `${r.show ? r.show.title + ' ' : ''}${SE(r.m.ep.season, r.m.ep.number)}`,
+          t: Date.now(), kind: r.kind, series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle, watchedAt: r.watchedAt,
+          trakt: traktLabel(r, true),
         };
         r.done = 'sent'; r.checked = false;
       });
