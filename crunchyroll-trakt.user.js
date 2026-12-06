@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.0.0
+// @version      1.1.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -85,6 +85,13 @@
       summary: '{pending} episódio(s) novos para enviar ({done} já enviados ficam na aba "Já enviados").\n✅ {sure} confiáveis já marcados · ⚠️ {check} para conferir · ❌ {none} sem par.',
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
+      byDate: 'data', byTitle: 'título', byRule: 'sua regra', byManual: 'sua correção',
+      fixEp: 'corrigir episódio',
+      fixEpPrompt: 'Qual é o episódio certo no Trakt? Digite temporada e episódio (ex.: T2E1).\nNa Crunchyroll este é: {cur}',
+      badEp: 'Não entendi. Use o formato T2E1.',
+      epNotFound: 'O Trakt não tem {se} nessa série.',
+      applyRule: 'Aplicar a mesma correção para toda a temporada "{season}"?\n\nOK = toda a temporada ({from} → {to}, e assim por diante)\nCancelar = só este episódio',
+      needShow: 'Escolha a série primeiro (link "trocar série").',
     },
     en: {
       locale: 'en-US', se: (s, e) => `S${s}E${e}`,
@@ -130,6 +137,13 @@
       summary: '{pending} new episode(s) to send ({done} already sent are in the "Already sent" tab).\n✅ {sure} confident pre-selected · ⚠️ {check} to review · ❌ {none} with no match.',
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
+      byDate: 'air date', byTitle: 'title', byRule: 'your rule', byManual: 'your fix',
+      fixEp: 'fix episode',
+      fixEpPrompt: 'Which is the right episode on Trakt? Type season and episode (e.g. S2E1).\nOn Crunchyroll this is: {cur}',
+      badEp: "Didn't get that. Use the format S2E1.",
+      epNotFound: "Trakt doesn't have {se} for this show.",
+      applyRule: 'Apply the same fix to the whole season "{season}"?\n\nOK = whole season ({from} → {to}, and so on)\nCancel = only this episode',
+      needShow: 'Pick the show first ("change show" link).',
     },
   };
   const L = I18N[LANG];
@@ -247,6 +261,8 @@
       seriesId: m.series_id,
       series: m.series_title,
       seasonTitle: m.season_title,
+      seasonId: m.season_id,
+      airDate: m.episode_air_date || m.premium_available_date || null,
       season: m.season_number,
       ep: m.episode_number,
       seq: m.sequence_number,
@@ -395,21 +411,55 @@
     return seasonsCache[traktId];
   }
 
-  // Retorna { ep, how, sure } ou null
-  function matchEpisode(seasons, s, e, seq) {
-    if (e == null && seq == null) return null;
-    const regular = seasons.filter((x) => x.number > 0).sort((a, b) => a.number - b.number);
-    const season = seasons.find((x) => x.number === s);
-    if (season && e != null) {
-      const ep = (season.episodes || []).find((x) => x.number === e);
-      if (ep) return { ep, how: SE(s, e), sure: true };
+  /* ---------- correspondência de episódios ----------
+   * Ordem: sua correção > sua regra de temporada > temporada/episódio exatos (conferidos pela data)
+   *        > data de exibição > título > número absoluto (chute, "conferir")
+   */
+  const DAY = 86400000;
+  const dayDiff = (a, b) => (a && b ? Math.abs(new Date(a) - new Date(b)) / DAY : Infinity);
+  const titleKey = (x) => { const k = norm(x); return k.length >= 4 && !/^(episode|episodio|ep)\s*\d+$/.test(k) ? k : ''; };
+  const seasonKey = (r) => `${r.seriesId}|${r.seasonId || r.season}`;
+  const findEp = (seasons, s, e) => { const se = seasons.find((x) => x.number === s); return se ? (se.episodes || []).find((x) => x.number === e) : undefined; };
+
+  // Retorna { ep, how, sure, n? } ou null
+  function matchEpisode(seasons, r, rules = store.get('rules', {}), fixes = store.get('epFix', {})) {
+    const fix = fixes[r.crId];
+    if (fix) { const ep = findEp(seasons, fix.s, fix.e); if (ep) return { ep, how: 'manual', sure: true }; }
+    const rule = rules[seasonKey(r)];
+    if (rule && r.ep != null) { const ep = findEp(seasons, rule.s, r.ep + rule.offset); if (ep) return { ep, how: 'rule', sure: true }; }
+    if (r.ep == null && r.seq == null) return null;
+
+    const all = seasons.flatMap((x) => x.episodes || []);
+    const byDate = r.airDate ? all.filter((x) => dayDiff(x.first_aired, r.airDate) <= 2) : [];
+    const tk = titleKey(r.epTitle);
+    const byTitle = tk ? all.filter((x) => titleKey(x.title) === tk) : [];
+    const exact = r.ep != null ? findEp(seasons, r.season, r.ep) : undefined;
+
+    if (exact) {
+      // data ou título só derrubam o par exato quando apontam claramente para outro episódio
+      const dateConflict = byDate.length && !byDate.includes(exact) && dayDiff(exact.first_aired, r.airDate) > 7;
+      const titleConflict = !byDate.includes(exact) && byTitle.length === 1 && byTitle[0] !== exact;
+      if (!dateConflict && !titleConflict) return { ep: exact, how: 'se', sure: true };
     }
-    const abs = e != null ? e : seq;
-    const flat = regular.flatMap((x) => x.episodes || []);
+    if (byDate.length === 1) return { ep: byDate[0], how: 'date', sure: true };
+    if (byDate.length > 1) {
+      const both = byDate.filter((x) => byTitle.includes(x));
+      if (both.length === 1) return { ep: both[0], how: 'date', sure: true };
+    }
+    if (byTitle.length === 1) return { ep: byTitle[0], how: 'title', sure: true };
+
+    const flat = seasons.filter((x) => x.number > 0).sort((a, b) => a.number - b.number).flatMap((x) => x.episodes || []);
+    const abs = r.ep != null ? r.ep : r.seq;
     const byAbs = flat.find((x) => x.number_abs === abs);
-    if (byAbs) return { ep: byAbs, how: t('abs', { n: abs }), sure: false };
-    if (abs >= 1 && abs <= flat.length) return { ep: flat[abs - 1], how: t('pos', { n: abs }), sure: false };
+    if (byAbs) return { ep: byAbs, how: 'abs', sure: false, n: abs };
+    if (abs >= 1 && abs <= flat.length) return { ep: flat[abs - 1], how: 'pos', sure: false, n: abs };
+    if (byDate.length) return { ep: byDate[0], how: 'date', sure: false };
     return null;
+  }
+
+  function howLabel(m) {
+    return { se: SE(m.ep.season, m.ep.number), date: t('byDate'), title: t('byTitle'), rule: t('byRule'), manual: t('byManual'),
+      abs: t('abs', { n: m.n }), pos: t('pos', { n: m.n }) }[m.how] || m.how;
   }
 
   async function traktWatchedSet() {
@@ -546,8 +596,8 @@
             if (r.done) return;
             let tag;
             if (!r.m) tag = `<span class="tag bad">${t('noMatch')}</span>`;
-            else if (r.m.sure) tag = `<span class="tag ok">${t('sure')}</span>`;
-            else tag = `<span class="tag warn">${esc(t('check', { how: r.m.how }))}</span>`;
+            else if (r.m.sure) tag = `<span class="tag ok">${t('sure')}${r.m.how !== 'se' ? ' · ' + esc(howLabel(r.m)) : ''}</span>`;
+            else tag = `<span class="tag warn">${esc(t('check', { how: howLabel(r.m) }))}</span>`;
             const sh = r.show;
             h += `<tr>
               <td><input type="checkbox" data-i="${i}" ${r.checked ? 'checked' : ''} ${r.m ? '' : 'disabled'}></td>
@@ -555,7 +605,7 @@
               <td><b>${esc(r.series)}</b><br>${esc(SE(r.season, r.ep))} · ${esc(r.epTitle)}</td>
               <td>${sh ? `<a href="https://trakt.tv/shows/${esc(sh.slug)}" target="_blank">${esc(sh.title)}</a>` : `<span class="muted">${t('showNotFound')}</span>`}
                 ${r.m ? `<br>${esc(SE(r.m.ep.season, r.m.ep.number))} · ${esc(r.m.ep.title)}` : ''}
-                <br><a href="#" class="small" data-fix="${esc(r.seriesId)}">${t('fix')}</a></td>
+                <br><a href="#" class="small" data-fix="${esc(r.seriesId)}">${t('fix')}</a> · <a href="#" class="small" data-fixep="${i}">${t('fixEp')}</a></td>
               <td>${tag}</td></tr>`;
           });
           h += `</table>`;
@@ -613,7 +663,45 @@
         ev.preventDefault();
         const v = prompt(t('fixPrompt'));
         if (!v) return;
-        run(async () => { await overrideShow(b.dataset.fix, v); await loadAndMatch(); });
+        run(async () => {
+          const sid = b.dataset.fix;
+          await overrideShow(sid, v);
+          clearFixes(sid);
+          await matchSeries(state.rows, sid);
+          finalize(sid);
+          summarize();
+        });
+      };
+    });
+    p.querySelectorAll('[data-fixep]').forEach((b) => {
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        const r = state.rows[+b.dataset.fixep];
+        if (!r.show) { alert(t('needShow')); return; }
+        const v = prompt(t('fixEpPrompt', { cur: SE(r.season, r.ep) }), r.m ? SE(r.m.ep.season, r.m.ep.number) : '');
+        if (!v) return;
+        const mm = /(\d+)\D+(\d+)/.exec(v);
+        if (!mm) { alert(t('badEp')); return; }
+        const fs = +mm[1], fe = +mm[2];
+        run(async () => {
+          const seasons = await getSeasons(r.show.trakt);
+          if (!findEp(seasons, fs, fe)) throw new Error(t('epNotFound', { se: SE(fs, fe) }));
+          const whole = r.ep != null && confirm(t('applyRule', {
+            season: r.seasonTitle || SE(r.season, '…'), from: SE(r.season, r.ep), to: SE(fs, fe),
+          }));
+          if (whole) {
+            const rules = store.get('rules', {});
+            rules[seasonKey(r)] = { s: fs, offset: fe - r.ep };
+            store.set('rules', rules);
+          } else {
+            const fixes = store.get('epFix', {});
+            fixes[r.crId] = { s: fs, e: fe };
+            store.set('epFix', fixes);
+          }
+          await matchSeries(state.rows, r.seriesId);
+          finalize(r.seriesId);
+          summarize();
+        });
       };
     });
   }
@@ -621,6 +709,61 @@
   /* =========================================================
    * 5. Fluxo principal
    * ========================================================= */
+  async function matchSeries(rows, sid) {
+    const group = rows.filter((r) => r.seriesId === sid);
+    let show = null;
+    try { show = await findShow(sid, group[0].series); } catch (e) { log(e); }
+    let seasons = [];
+    if (show) { try { seasons = await getSeasons(show.trakt); } catch (e) { log(e); } }
+    const rules = store.get('rules', {});
+    const fixes = store.get('epFix', {});
+    for (const r of group) { r.show = show; r.m = show ? matchEpisode(seasons, r, rules, fixes) : null; }
+  }
+
+  // esquece as correções de episódio de uma série (usado quando você troca a série)
+  function clearFixes(sid) {
+    const rules = store.get('rules', {});
+    Object.keys(rules).forEach((k) => { if (k.startsWith(sid + '|')) delete rules[k]; });
+    store.set('rules', rules);
+    const fixes = store.get('epFix', {});
+    state.rows.filter((r) => r.seriesId === sid).forEach((r) => { delete fixes[r.crId]; });
+    store.set('epFix', fixes);
+  }
+
+  // marca enviados/já no Trakt, junta versões dublada/legendada e decide o que vem marcado
+  function finalize(onlySid) {
+    const sent = store.get('sent', {});
+    const watched = state.watched || new Set();
+    const rows = state.rows;
+    for (const r of rows) {
+      r.done = sent[r.crId] ? 'sent'
+        : r.m && r.show && watched.has(`${r.show.trakt}:${r.m.ep.season}:${r.m.ep.number}`) ? 'inTrakt' : '';
+    }
+    // dublado e legendado do mesmo episódio = um item só (fica o assistido mais recentemente)
+    const seen = new Set(rows.filter((r) => r.done && r.m).map((r) => r.m.ep.ids.trakt));
+    for (const r of rows) {
+      if (r.done || !r.m) continue;
+      if (seen.has(r.m.ep.ids.trakt)) r.done = 'dup';
+      else seen.add(r.m.ep.ids.trakt);
+    }
+    for (const r of rows) {
+      if (r.done) r.checked = false;
+      else if (!onlySid || r.seriesId === onlySid || r.checked === undefined) r.checked = !!(r.m && r.m.sure);
+    }
+  }
+
+  function summarize() {
+    const rows = state.rows;
+    const pending = rows.filter((r) => !r.done);
+    const done = rows.filter((r) => r.done === 'sent' || r.done === 'inTrakt').length;
+    state.msg = t('summary', {
+      pending: pending.length, done,
+      sure: pending.filter((r) => r.m && r.m.sure).length,
+      check: pending.filter((r) => r.m && !r.m.sure).length,
+      none: pending.filter((r) => !r.m).length,
+    });
+  }
+
   async function loadAndMatch() {
     setMsg(t('reading'));
     const raw = await crHistory((n) => setMsg(t('readingN', { n })), +state.limit || 0);
@@ -635,28 +778,18 @@
 
     setMsg(t('checkingTrakt'));
     const watched = await traktWatchedSet();
-    const sent = store.get('sent', {});
 
     const seriesIds = [...new Set(rows.map((r) => r.seriesId))];
     let n = 0;
     for (const sid of seriesIds) {
       n++;
-      const group = rows.filter((r) => r.seriesId === sid);
-      setMsg(t('searching', { title: group[0].series, i: n, n: seriesIds.length }));
-      let show = null;
-      try { show = await findShow(sid, group[0].series); } catch (e) { log(e); }
-      let seasons = [];
-      if (show) { try { seasons = await getSeasons(show.trakt); } catch (e) { log(e); } }
-      for (const r of group) {
-        r.show = show;
-        r.m = show ? matchEpisode(seasons, r.season, r.ep, r.seq) : null;
-        r.done = sent[r.crId] ? 'sent'
-          : r.m && watched.has(`${show.trakt}:${r.m.ep.season}:${r.m.ep.number}`) ? 'inTrakt' : '';
-        r.checked = !!(r.m && r.m.sure && !r.done);
-      }
+      setMsg(t('searching', { title: rows.find((r) => r.seriesId === sid).series, i: n, n: seriesIds.length }));
+      await matchSeries(rows, sid);
       await sleep(250);
     }
-    // completa os registros antigos (da versão anterior) com nome/episódio, para a aba "Já enviados"
+
+    // completa os registros antigos (de versões anteriores) com nome/episódio, para a aba "Já enviados"
+    const sent = store.get('sent', {});
     let upgraded = false;
     for (const r of rows) {
       if (typeof sent[r.crId] === 'number') {
@@ -670,12 +803,10 @@
     if (upgraded) store.set('sent', sent);
 
     state.rows = rows;
-    const sure = rows.filter((r) => r.checked).length;
-    const check = rows.filter((r) => r.m && !r.m.sure && !r.done).length;
-    const none = rows.filter((r) => !r.m).length;
+    state.watched = watched;
+    finalize();
     state.tab = 'pending';
-    const done = rows.filter((r) => r.done).length;
-    state.msg = t('summary', { pending: rows.length - done, done, sure, check, none });
+    summarize();
   }
 
   async function sendSelected() {

@@ -9,10 +9,12 @@ Trakt's official Streaming Scrobbler doesn't support Crunchyroll, so this script
 ## Features
 
 - 📋 **Preview before sending:** every episode is shown next to its Trakt match. Nothing is sent until you click.
-- ✅ **Confidence tags:** exact season/episode matches are pre-selected; guesses (absolute numbering) are flagged for review.
+- 🧠 **Smart matching:** season/episode number, double-checked against the **air date** and **episode title**, so split seasons ("Season 2" on Crunchyroll = second half of Season 1 on Trakt) are matched automatically.
+- ✅ **Confidence tags:** reliable matches are pre-selected; guesses (absolute numbering) are flagged for review.
 - 🔁 **No duplicates:** episodes already on your Trakt or already sent are moved to an "Already sent" tab.
 - 🕒 **Keeps the real date** you watched each episode.
-- 🔧 **Fix wrong matches:** point any show to the right Trakt page; the choice is remembered.
+- 🔧 **Fix wrong matches:** point a show to the right Trakt page, or fix one episode and apply the same rule to the whole season. Fixes are remembered.
+- 🎧 **Dub and sub merged:** watching both versions of an episode counts as one play.
 - 🌎 **English and Portuguese (Brazil)**, following your browser language.
 - 🔒 **Private:** everything stays in your browser. No server, no tracking. Your Crunchyroll password is never used.
 
@@ -42,10 +44,11 @@ You need your own (free) Trakt API app. It takes about two minutes:
 1. Click **Trakt ⇄** → **Load history and compare**.
    Tip: on the first run, set an item limit (e.g. 30) to try it out.
 2. Review the list (newest first):
-   - 🟢 **confident:** season and episode match exactly. Pre-selected.
+   - 🟢 **confident:** matched by season/episode, air date, title or one of your fixes. Pre-selected.
    - 🟡 **review:** numbering didn't match, so the script guessed by absolute number. Not selected.
    - 🔴 **no match:** episode not found on Trakt.
    - Wrong show? Click **change show** and paste the correct Trakt link.
+   - Wrong episode? Click **fix episode**, type the right one (e.g. `S2E1`) and choose whether to apply it to the whole season.
 3. Click **Send N to Trakt**.
 
 Run it again whenever you like; only new episodes appear.
@@ -53,7 +56,7 @@ Run it again whenever you like; only new episodes appear.
 ## Limitations
 
 - Only episodes; **movies are not supported yet**.
-- Crunchyroll and Trakt sometimes number seasons differently (split cours, absolute numbering such as One Piece). Those cases show up as 🟡 for you to check.
+- Crunchyroll and Trakt sometimes number seasons differently. Most cases are solved by air date or title; the rest show up as 🟡 and can be fixed once per season.
 - The script uses Crunchyroll's **unofficial internal API**, which can change without notice and break the script. Please [open an issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues) if that happens.
 - It syncs when you open Crunchyroll in a desktop browser, not in the background.
 
