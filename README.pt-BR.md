@@ -29,6 +29,8 @@ O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script
 2. **Chrome, Edge, Vivaldi, Brave, Opera:** libere o Tampermonkey para rodar scripts. Veja [Liberando scripts de usuário em navegadores Chromium](#liberando-scripts-de-usuário-em-navegadores-chromium) logo abaixo. No Firefox não precisa de nada.
 3. Clique para instalar: **[crunchyroll-trakt.user.js](https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js)**. O Tampermonkey abre a tela de instalação.
 
+Também disponível no **[Greasy Fork](https://greasyfork.org/pt-BR/scripts/609425-crunchyroll-trakt)**.
+
 O Tampermonkey instala as atualizações sozinho.
 
 ### Liberando scripts de usuário em navegadores Chromium
