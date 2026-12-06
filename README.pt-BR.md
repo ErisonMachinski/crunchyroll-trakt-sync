@@ -21,10 +21,30 @@ O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script
 ## Instalação
 
 1. Instale um gerenciador de userscripts: [Tampermonkey](https://www.tampermonkey.net/) (Chrome, Edge, Firefox, Vivaldi, Opera…).
-2. **Navegadores baseados no Chromium (Chrome, Edge, Vivaldi, Brave):** abra a página de extensões, ligue o **Modo do desenvolvedor**, abra os **Detalhes** do Tampermonkey e ative **Permitir scripts de usuário**, se a opção existir.
+2. **Chrome, Edge, Vivaldi, Brave, Opera:** libere o Tampermonkey para rodar scripts. Veja [Liberando scripts de usuário em navegadores Chromium](#liberando-scripts-de-usuário-em-navegadores-chromium) logo abaixo. No Firefox não precisa de nada.
 3. Clique para instalar: **[crunchyroll-trakt.user.js](https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js)**. O Tampermonkey abre a tela de instalação.
 
 O Tampermonkey instala as atualizações sozinho.
+
+### Liberando scripts de usuário em navegadores Chromium
+
+As versões recentes do Chrome e de outros navegadores baseados no Chromium bloqueiam userscripts até você liberar. Se o botão **Trakt ⇄** não aparecer, quase sempre o motivo é este.
+
+1. Abra a página de extensões do seu navegador digitando o endereço na barra:
+
+   | Navegador | Endereço |
+   |---|---|
+   | Chrome | `chrome://extensions` |
+   | Edge | `edge://extensions` |
+   | Vivaldi | `vivaldi://extensions` |
+   | Brave | `brave://extensions` |
+   | Opera | `opera://extensions` |
+
+2. Ligue o **Modo do desenvolvedor** (chave no canto superior direito; no Edge fica na barra lateral esquerda).
+3. No card do Tampermonkey, clique em **Detalhes**.
+4. Ative **Permitir scripts de usuário**. Se essa opção não aparecer, sua versão do navegador não exige isso e o Modo do desenvolvedor basta.
+5. Em **Acesso ao site**, escolha **Em todos os sites**.
+6. Recarregue a página da Crunchyroll.
 
 ## Configuração
 
@@ -62,7 +82,7 @@ Rode de novo quando quiser: só aparecem os episódios novos.
 
 ## Problemas comuns
 
-- **O botão não aparece:** confira se o Tampermonkey está com *Permitir scripts de usuário* ativado e se o script está ligado, depois recarregue a página.
+- **O botão não aparece:** siga [Liberando scripts de usuário em navegadores Chromium](#liberando-scripts-de-usuário-em-navegadores-chromium), confira no menu do Tampermonkey se o script está ligado e recarregue a página.
 - **O login falha na volta do Trakt:** o Redirect URI do seu app no Trakt tem que ser exatamente `https://www.crunchyroll.com/`, igual ao que está no painel.
 - **Outros erros:** aperte F12 → Console, copie as linhas que começam com `[CR→Trakt]` e coloque numa issue.
 
