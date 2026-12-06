@@ -15,6 +15,7 @@ O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script
 - 🕒 **Mantém a data real** em que você assistiu cada episódio.
 - 🔧 **Corrige pares errados:** você aponta a série para a página certa do Trakt, ou corrige um episódio e aplica a mesma regra à temporada inteira. As correções ficam salvas.
 - 📌 **Watchlist:** adiciona os animes e filmes da sua lista da Crunchyroll à watchlist do Trakt.
+- 🔴 **Scrobble em tempo real (experimental):** enquanto você assiste no navegador, o Trakt mostra "assistindo agora" e marca o episódio ao chegar em 90%.
 - ⚡ **Modo automático (opcional):** ao abrir a Crunchyroll, os pares confiáveis são enviados sozinhos, e o botão mostra quantos esperam sua conferência.
 - 🎧 **Dublado e legendado juntos:** se você viu as duas versões de um episódio, conta como uma exibição só.
 - 🌎 **Português e inglês**, conforme o idioma do navegador.
@@ -82,6 +83,7 @@ Rode de novo quando quiser: só aparecem os episódios novos. Ou ligue o **Modo 
 - A Crunchyroll e o Trakt às vezes numeram temporadas de jeitos diferentes. A maioria dos casos se resolve pela data ou pelo título; o resto aparece como 🟡 e pode ser corrigido uma vez por temporada.
 - O script usa a **API interna não oficial** da Crunchyroll, que pode mudar sem aviso e quebrar o script. Se isso acontecer, [abra uma issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues).
 - Ele sincroniza quando você abre a Crunchyroll num navegador de computador, não em segundo plano.
+- O scrobble em tempo real depende de como o player da Crunchyroll funciona por dentro e está marcado como experimental. Se ele não reagir, a sincronização pelo histórico continua cobrindo o episódio.
 
 ## Problemas comuns
 
@@ -92,7 +94,7 @@ Rode de novo quando quiser: só aparecem os episódios novos. Ou ligue o **Modo 
 ## Privacidade
 
 - Os dados ficam só no armazenamento local do Tampermonkey, no seu navegador: o Client ID, o token do Trakt, a lista de episódios enviados e os pares de séries.
-- O script só se comunica com `crunchyroll.com` (usando a sessão que você já tem aberta) e `api.trakt.tv`.
+- O script só se comunica com `crunchyroll.com` (usando a sessão que você já tem aberta) e `api.trakt.tv`. Ele também roda em `static.crunchyroll.com`, apenas para ler os eventos de play/pause do player.
 
 ## Aviso
 

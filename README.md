@@ -15,6 +15,7 @@ Trakt's official Streaming Scrobbler doesn't support Crunchyroll, so this script
 - 🕒 **Keeps the real date** you watched each episode.
 - 🔧 **Fix wrong matches:** point a show to the right Trakt page, or fix one episode and apply the same rule to the whole season. Fixes are remembered.
 - 📌 **Watchlist:** add the anime and movies from your Crunchyroll watchlist to your Trakt watchlist.
+- 🔴 **Real-time scrobble (experimental):** while you watch in the browser, Trakt shows "watching now" and marks the episode at 90%.
 - ⚡ **Auto mode (optional):** when you open Crunchyroll, confident matches are sent by themselves; the button shows how many are waiting for review.
 - 🎧 **Dub and sub merged:** watching both versions of an episode counts as one play.
 - 🌎 **English and Portuguese (Brazil)**, following your browser language.
@@ -82,6 +83,7 @@ Run it again whenever you like; only new episodes appear. Or turn on **Auto mode
 - Crunchyroll and Trakt sometimes number seasons differently. Most cases are solved by air date or title; the rest show up as 🟡 and can be fixed once per season.
 - The script uses Crunchyroll's **unofficial internal API**, which can change without notice and break the script. Please [open an issue](https://github.com/ErisonMachinski/crunchyroll-trakt-sync/issues) if that happens.
 - It syncs when you open Crunchyroll in a desktop browser, not in the background.
+- Real-time scrobble depends on how Crunchyroll's player works internally and is marked experimental. If it doesn't react, history sync still covers the episode.
 
 ## Troubleshooting
 
@@ -92,7 +94,7 @@ Run it again whenever you like; only new episodes appear. Or turn on **Auto mode
 ## Privacy
 
 - Data is stored only in Tampermonkey's local storage in your browser: your Client ID, Trakt token, list of sent episodes and show matches.
-- The script only talks to `crunchyroll.com` (using your existing session) and `api.trakt.tv`.
+- The script only talks to `crunchyroll.com` (using your existing session) and `api.trakt.tv`. It also runs on `static.crunchyroll.com`, only to read the video player's play/pause events.
 
 ## Disclaimer
 

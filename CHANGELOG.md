@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0 — 2026-12-06
+
+- **Real-time scrobble (experimental, off by default):** while you watch on crunchyroll.com, Trakt shows "watching now" and marks the episode or movie as watched at 90%. Only reliable matches are scrobbled; anything else goes through the history sync. The script now also runs on `static.crunchyroll.com` to read the player when it lives in an iframe.
+
 ## 1.4.0 — 2026-12-06
 
 - **Watchlist tab:** compare your Crunchyroll watchlist with your Trakt watchlist and add the missing anime and movies in one click.

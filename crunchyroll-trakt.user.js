@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.4.0
+// @version      1.5.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -12,6 +12,7 @@
 // @updateURL    https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js
 // @downloadURL  https://raw.githubusercontent.com/ErisonMachinski/crunchyroll-trakt-sync/main/crunchyroll-trakt.user.js
 // @match        https://www.crunchyroll.com/*
+// @match        https://static.crunchyroll.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -25,6 +26,21 @@
   'use strict';
 
   const W = unsafeWindow;
+
+  /* ---------- Dentro do player (iframe): só repassa os eventos do vídeo para a página ---------- */
+  if (window.top !== window.self) {
+    const seen = new WeakSet();
+    const post = (type, v) => window.parent.postMessage({ cr2trakt: 1, type, cur: v.currentTime, dur: v.duration }, '*');
+    setInterval(() => {
+      document.querySelectorAll('video').forEach((v) => {
+        if (seen.has(v)) return;
+        seen.add(v);
+        ['play', 'pause', 'ended', 'timeupdate'].forEach((ev) => v.addEventListener(ev, () => post(ev, v)));
+      });
+    }, 1500);
+    return;
+  }
+  if (location.hostname !== 'www.crunchyroll.com') return;
   const TRAKT = 'https://api.trakt.tv';
   const CR = 'https://www.crunchyroll.com';
   const CR_WEB_CLIENT = 'noaihdevm_6iyg0a8l0q'; // client público do site (usado só se não der pra capturar o token da página)
@@ -86,6 +102,10 @@
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
       close: 'Fechar (Esc)',
+      scrLabel: 'Scrobble em tempo real (experimental)',
+      scrHint: 'enquanto você assiste aqui, o Trakt mostra "assistindo agora" e marca o episódio ao chegar em 90%',
+      scrWatching: 'Trakt: assistindo agora · {label}', scrDone: 'Trakt: {label} marcado como assistido ✓',
+      scrSkip: 'Trakt: não identifiquei este episódio com segurança; ele vai pelo histórico depois.',
       tabWl: 'Watchlist', wlLoad: 'Comparar watchlist',
       wlHint: 'Envia os animes e filmes da sua lista da Crunchyroll para a watchlist do Trakt.',
       wlSend: 'Adicionar {n} à watchlist do Trakt', wlIn: 'já na watchlist', wlReading: 'Lendo sua watchlist da Crunchyroll…',
@@ -150,6 +170,10 @@
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
       close: 'Close (Esc)',
+      scrLabel: 'Real-time scrobble (experimental)',
+      scrHint: 'while you watch here, Trakt shows "watching now" and marks the episode at 90%',
+      scrWatching: 'Trakt: watching now · {label}', scrDone: 'Trakt: {label} marked as watched ✓',
+      scrSkip: "Trakt: couldn't identify this episode reliably; it will go through the history sync later.",
       tabWl: 'Watchlist', wlLoad: 'Compare watchlist',
       wlHint: 'Adds the anime and movies from your Crunchyroll watchlist to your Trakt watchlist.',
       wlSend: 'Add {n} to Trakt watchlist', wlIn: 'already in watchlist', wlReading: 'Reading your Crunchyroll watchlist…',
@@ -650,6 +674,7 @@
     } else {
       setTimeout(autoSync, 4000);
     }
+    startScrobbleWatcher();
   }
 
   // contador no botão: itens esperando você (para conferir ou sem par)
@@ -725,7 +750,8 @@
           <div><label>${t('limit')}</label><input type="number" id="limit" min="1" value="${esc(state.limit)}"></div>
         </div>
         <button id="load" ${state.busy ? 'disabled' : ''}>${t('load')}</button>
-        <label class="auto"><input type="checkbox" id="auto" ${store.get('auto', false) ? 'checked' : ''}><span><b>${t('autoLabel')}</b>: ${t('autoHint')}</span></label>`;
+        <label class="auto"><input type="checkbox" id="auto" ${store.get('auto', false) ? 'checked' : ''}><span><b>${t('autoLabel')}</b>: ${t('autoHint')}</span></label>
+        <label class="auto"><input type="checkbox" id="scr" ${store.get('scrobble', false) ? 'checked' : ''}><span><b>${t('scrLabel')}</b>: ${t('scrHint')}</span></label>`;
     }
 
     if (state.msg) h += `<div class="msg">${esc(state.msg)}</div>`;
@@ -812,6 +838,7 @@
   function bind(p) {
     const $ = (s) => p.querySelector(s);
     if ($('#close')) $('#close').onclick = closePanel;
+    if ($('#scr')) $('#scr').onchange = (e) => { store.set('scrobble', e.target.checked); };
     if ($('#auto')) $('#auto').onchange = (e) => { store.set('auto', e.target.checked); if (e.target.checked) store.del('lastAuto'); };
     if ($('#connect')) $('#connect').onclick = () => {
       store.set('cfg', { clientId: $('#cid').value.trim(), redirectUri: $('#ruri').value.trim() || 'https://www.crunchyroll.com/' });
@@ -1027,6 +1054,89 @@
     finalize();
     state.tab = 'pending';
     summarize();
+  }
+
+  /* ---------- Scrobble em tempo real (experimental) ---------- */
+  const scr = { crId: null, target: null, resolving: false, state: 'idle', prog: 0 };
+  const watchId = () => { const m = /\/watch\/([A-Z0-9]+)/i.exec(location.pathname); return m ? m[1] : null; };
+
+  async function resolveScrobbleTarget(crId) {
+    const j = await crGet(`/content/v2/cms/objects/${crId}?locale=en-US`);
+    const obj = (j.data || [])[0];
+    const r = obj && normalize({ panel: obj, date_played: new Date().toISOString() });
+    if (!r) return null;
+    if (isMovie(r)) {
+      const mv = await findMovie(r.seriesId, r.series, r.year);
+      return mv && mv.exact ? { r, body: { movie: { ids: { trakt: mv.trakt } } }, label: mv.title, trakt: mv } : null;
+    }
+    const show = await findShow(r.seriesId, r.series);
+    if (!show) return null;
+    const m = matchEpisode(await getSeasons(show.trakt), r);
+    if (!m || !m.sure) return null;
+    r.show = show; r.m = m;
+    return { r, body: { episode: { ids: { trakt: m.ep.ids.trakt } } }, label: `${show.title} ${SE(m.ep.season, m.ep.number)}` };
+  }
+
+  async function scrobble(action, progress) {
+    const target = scr.target;
+    if (!target) return;
+    const p = Math.max(0, Math.min(100, Math.round(progress * 100) / 100));
+    try {
+      await trakt('POST', `/scrobble/${action}`, { ...target.body, progress: p });
+      log(`scrobble ${action} ${p}% · ${target.label}`);
+      if (action === 'start' && !target.toasted) { target.toasted = true; toast(t('scrWatching', { label: target.label })); }
+      if (action === 'stop' && p >= 80) {
+        const sent = store.get('sent', {});
+        const r = target.r;
+        sent[r.crId] = { t: Date.now(), kind: r.kind, series: r.series, season: r.season, ep: r.ep, epTitle: r.epTitle,
+          watchedAt: new Date().toISOString(), trakt: target.label };
+        store.set('sent', sent);
+        toast(t('scrDone', { label: target.label }));
+      }
+    } catch (e) { log(`scrobble ${action} failed`, e); }
+  }
+
+  // eventos do vídeo (da própria página ou repassados pelo iframe do player)
+  function onVideoEvent(type, cur, dur) {
+    if (!store.get('scrobble', false) || !scr.target || !dur || !isFinite(dur)) return;
+    const prog = (cur / dur) * 100;
+    scr.prog = prog;
+    if (scr.state === 'stopped') return;
+    if (type === 'play' && scr.state !== 'playing') { scr.state = 'playing'; scrobble('start', prog); }
+    else if (type === 'pause' && scr.state === 'playing') { scr.state = 'paused'; scrobble('pause', prog); }
+    else if (type === 'ended' || (type === 'timeupdate' && prog >= 90)) { scr.state = 'stopped'; scrobble('stop', Math.max(prog, 90)); }
+  }
+
+  function startScrobbleWatcher() {
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.cr2trakt === 1 && /(^|\.)crunchyroll\.com$/.test(new URL(e.origin).hostname)) onVideoEvent(e.data.type, e.data.cur, e.data.dur);
+    });
+    const seen = new WeakSet();
+    setInterval(async () => {
+      if (!store.get('scrobble', false) || !store.get('traktToken')) return;
+      const id = watchId();
+      if (id !== scr.crId) {
+        // saiu do episódio anterior: se estava assistindo, avisa o Trakt
+        if (scr.target && scr.state === 'playing') scrobble('pause', scr.prog);
+        Object.assign(scr, { crId: id, target: null, state: 'idle', prog: 0 });
+        if (id && !scr.resolving) {
+          scr.resolving = true;
+          try {
+            scr.target = await resolveScrobbleTarget(id);
+            if (!scr.target) toast(t('scrSkip'));
+            else log('scrobble target', scr.target.label);
+          } catch (e) { log('scrobble resolve failed', e); }
+          scr.resolving = false;
+          const v = document.querySelector('video');
+          if (v && scr.target && !v.paused) onVideoEvent('play', v.currentTime, v.duration);
+        }
+      }
+      document.querySelectorAll('video').forEach((v) => {
+        if (seen.has(v)) return;
+        seen.add(v);
+        ['play', 'pause', 'ended', 'timeupdate'].forEach((ev) => v.addEventListener(ev, () => onVideoEvent(ev, v.currentTime, v.duration)));
+      });
+    }, 2000);
   }
 
   /* ---------- Watchlist: Crunchyroll → Trakt ---------- */
