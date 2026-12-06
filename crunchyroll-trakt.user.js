@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.3.0
+// @version      1.4.0
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -86,6 +86,12 @@
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
       close: 'Fechar (Esc)',
+      tabWl: 'Watchlist', wlLoad: 'Comparar watchlist',
+      wlHint: 'Envia os animes e filmes da sua lista da Crunchyroll para a watchlist do Trakt.',
+      wlSend: 'Adicionar {n} à watchlist do Trakt', wlIn: 'já na watchlist', wlReading: 'Lendo sua watchlist da Crunchyroll…',
+      wlSummary: '{total} item(ns) na sua lista da Crunchyroll · {pending} ainda não estão na watchlist do Trakt.',
+      wlDone: 'Pronto! {n} item(ns) adicionados à watchlist do Trakt.', wlEmpty: 'Sua watchlist da Crunchyroll está vazia.',
+      wlFail: 'Não consegui ler sua watchlist da Crunchyroll ({status}).',
       movie: 'Filme', movieNotFound: 'filme não encontrado', fixMovie: 'trocar filme', byGuess: 'busca',
       fixMoviePrompt: 'Cole o link do filme no Trakt (ex.: https://trakt.tv/movies/suzume-2022):',
       autoLabel: 'Modo automático', autoHint: 'ao abrir a Crunchyroll, envia sozinho os episódios confiáveis (no máximo a cada 15 min)',
@@ -144,6 +150,12 @@
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
       close: 'Close (Esc)',
+      tabWl: 'Watchlist', wlLoad: 'Compare watchlist',
+      wlHint: 'Adds the anime and movies from your Crunchyroll watchlist to your Trakt watchlist.',
+      wlSend: 'Add {n} to Trakt watchlist', wlIn: 'already in watchlist', wlReading: 'Reading your Crunchyroll watchlist…',
+      wlSummary: '{total} item(s) in your Crunchyroll watchlist · {pending} not yet in your Trakt watchlist.',
+      wlDone: 'Done! {n} item(s) added to your Trakt watchlist.', wlEmpty: 'Your Crunchyroll watchlist is empty.',
+      wlFail: "Couldn't read your Crunchyroll watchlist ({status}).",
       movie: 'Movie', movieNotFound: 'movie not found', fixMovie: 'change movie', byGuess: 'search',
       fixMoviePrompt: 'Paste the movie link on Trakt (e.g. https://trakt.tv/movies/suzume-2022):',
       autoLabel: 'Auto mode', autoHint: 'when you open Crunchyroll, confident episodes are sent automatically (at most every 15 min)',
@@ -559,7 +571,7 @@
   /* =========================================================
    * 4. Interface
    * ========================================================= */
-  const state = { rows: [], busy: false, msg: '', onlyWatched: true, limit: '', tab: 'pending' };
+  const state = { rows: [], wl: null, busy: false, msg: '', onlyWatched: true, limit: '', tab: 'pending' };
 
   // Lista da aba "Já enviados": o que este script enviou + o que já estava no Trakt (da última busca)
   function sentEntries() {
@@ -723,7 +735,8 @@
       const sentAll = sentEntries();
       h += `<div class="tabs">
         <button class="tab ${state.tab === 'pending' ? 'on' : ''}" data-tab="pending">${t('tabPending', { n: pending.length })}</button>
-        <button class="tab ${state.tab === 'sent' ? 'on' : ''}" data-tab="sent">${t('tabSent', { n: sentAll.length })}</button></div>`;
+        <button class="tab ${state.tab === 'sent' ? 'on' : ''}" data-tab="sent">${t('tabSent', { n: sentAll.length })}</button>
+        <button class="tab ${state.tab === 'wl' ? 'on' : ''}" data-tab="wl">${t('tabWl')}${state.wl ? ` (${state.wl.filter((w) => !w.done).length})` : ''}</button></div>`;
 
       if (state.tab === 'pending') {
         if (!state.rows.length) {
@@ -752,6 +765,26 @@
                 : `${sh ? `<a href="https://trakt.tv/shows/${esc(sh.slug)}" target="_blank">${esc(sh.title)}</a>` : `<span class="muted">${t('showNotFound')}</span>`}
                    ${r.m ? `<br>${esc(SE(r.m.ep.season, r.m.ep.number))} · ${esc(r.m.ep.title)}` : ''}
                    <br><a href="#" class="small" data-fix="${esc(r.seriesId)}">${t('fix')}</a> · <a href="#" class="small" data-fixep="${i}">${t('fixEp')}</a>`}</td>
+              <td>${tag}</td></tr>`;
+          });
+          h += `</table>`;
+        }
+      } else if (state.tab === 'wl') {
+        h += `<div class="muted">${t('wlHint')}</div><button id="wlload" ${state.busy ? 'disabled' : ''}>${t('wlLoad')}</button>`;
+        if (state.wl && !state.wl.length) h += `<div class="muted">${t('wlEmpty')}</div>`;
+        else if (state.wl) {
+          const sel = state.wl.filter((w) => w.checked).length;
+          h += ` <button id="wlsend" ${state.busy || !sel ? 'disabled' : ''}>${t('wlSend', { n: sel })}</button><table>`;
+          state.wl.forEach((w, i) => {
+            const tag = w.done ? `<span class="tag done">${t('wlIn')}</span>`
+              : !w.m ? `<span class="tag bad">${t('noMatch')}</span>`
+              : w.sure ? `<span class="tag ok">${t('sure')}</span>` : `<span class="tag warn">${esc(t('check', { how: t('byGuess') }))}</span>`;
+            const link = w.m ? `<a href="https://trakt.tv/${w.kind === 'movie' ? 'movies' : 'shows'}/${esc(w.m.slug)}" target="_blank">${esc(w.m.title)}${w.m.year ? ` (${esc(w.m.year)})` : ''}</a>`
+              : `<span class="muted">${w.kind === 'movie' ? t('movieNotFound') : t('showNotFound')}</span>`;
+            h += `<tr>
+              <td><input type="checkbox" data-wl="${i}" ${w.checked ? 'checked' : ''} ${w.m && !w.done ? '' : 'disabled'}></td>
+              <td><b>${w.kind === 'movie' ? '🎬 ' : ''}${esc(w.title)}</b></td>
+              <td>${link}<br><a href="#" class="small" data-wlfix="${i}">${w.kind === 'movie' ? t('fixMovie') : t('fix')}</a></td>
               <td>${tag}</td></tr>`;
           });
           h += `</table>`;
@@ -796,6 +829,22 @@
     if ($('#selnone')) $('#selnone').onclick = () => { state.rows.forEach((r) => { r.checked = false; }); render(); };
     p.querySelectorAll('input[data-i]').forEach((cb) => { cb.onchange = () => { state.rows[+cb.dataset.i].checked = cb.checked; render(); }; });
     p.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { state.tab = b.dataset.tab; render(); }; });
+    if ($('#wlload')) $('#wlload').onclick = () => run(loadWatchlist);
+    if ($('#wlsend')) $('#wlsend').onclick = () => run(sendWatchlist);
+    p.querySelectorAll('input[data-wl]').forEach((cb) => { cb.onchange = () => { state.wl[+cb.dataset.wl].checked = cb.checked; render(); }; });
+    p.querySelectorAll('[data-wlfix]').forEach((b) => {
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        const w = state.wl[+b.dataset.wlfix];
+        const v = prompt(w.kind === 'movie' ? t('fixMoviePrompt') : t('fixPrompt'));
+        if (!v) return;
+        run(async () => {
+          if (w.kind === 'movie') await overrideMovie(w.key, v); else await overrideShow(w.key, v);
+          await matchWatchItem(w);
+          markWatchlist();
+        });
+      };
+    });
     p.querySelectorAll('[data-unsend]').forEach((b) => {
       b.onclick = () => {
         const sent = store.get('sent', {});
@@ -978,6 +1027,82 @@
     finalize();
     state.tab = 'pending';
     summarize();
+  }
+
+  /* ---------- Watchlist: Crunchyroll → Trakt ---------- */
+  async function crWatchlist() {
+    const id = await crAccountId();
+    const items = [];
+    for (let start = 0, loops = 0; loops < 20; loops++, start += 100) {
+      const j = await crGet(`/content/v2/discover/${id}/watchlist?order=desc&n=100&start=${start}&locale=en-US`);
+      const data = j.data || [];
+      items.push(...data);
+      if (data.length < 100) break;
+      await sleep(300);
+    }
+    return items.map((it) => {
+      const p = it.panel || it;
+      const isMv = p.type === 'movie_listing' || p.type === 'movie';
+      return { crId: p.id, kind: isMv ? 'movie' : 'show', title: p.title, key: isMv ? 'movie:' + p.id : p.id, year: (p.movie_listing_metadata || {}).movie_release_year || null };
+    }).filter((w) => w.crId && w.title);
+  }
+
+  async function matchWatchItem(w) {
+    try {
+      if (w.kind === 'movie') {
+        const mv = await findMovie(w.key, w.title, w.year);
+        w.m = mv; w.sure = !!(mv && mv.exact);
+      } else {
+        const sh = await findShow(w.key, w.title);
+        w.m = sh; w.sure = !!(sh && (!sh.auto || norm(sh.title) === norm(w.title)));
+      }
+    } catch (e) { log(e); w.m = null; w.sure = false; }
+  }
+
+  function markWatchlist() {
+    const inWl = state.wlTrakt || new Set();
+    const seen = new Set();
+    for (const w of state.wl) {
+      const k = w.m ? w.kind + ':' + w.m.trakt : null;
+      w.done = !!(k && (inWl.has(k) || seen.has(k)));
+      if (k) seen.add(k);
+      w.checked = !!(w.m && w.sure && !w.done);
+    }
+    state.msg = t('wlSummary', { total: state.wl.length, pending: state.wl.filter((w) => !w.done).length });
+  }
+
+  async function loadWatchlist() {
+    setMsg(t('wlReading'));
+    const list = await crWatchlist();
+    setMsg(t('checkingTrakt'));
+    const inWl = new Set();
+    const [shows, movies] = [await trakt('GET', '/sync/watchlist/shows'), await trakt('GET', '/sync/watchlist/movies')];
+    (Array.isArray(shows) ? shows : []).forEach((x) => x.show && inWl.add('show:' + x.show.ids.trakt));
+    (Array.isArray(movies) ? movies : []).forEach((x) => x.movie && inWl.add('movie:' + x.movie.ids.trakt));
+    let n = 0;
+    for (const w of list) {
+      n++;
+      setMsg(t('searching', { title: w.title, i: n, n: list.length }));
+      await matchWatchItem(w);
+      await sleep(150);
+    }
+    state.wl = list;
+    state.wlTrakt = inWl;
+    markWatchlist();
+  }
+
+  async function sendWatchlist() {
+    const chosen = state.wl.filter((w) => w.checked && w.m);
+    const body = {};
+    const shows = chosen.filter((w) => w.kind !== 'movie');
+    const movies = chosen.filter((w) => w.kind === 'movie');
+    if (shows.length) body.shows = shows.map((w) => ({ ids: { trakt: w.m.trakt } }));
+    if (movies.length) body.movies = movies.map((w) => ({ ids: { trakt: w.m.trakt } }));
+    const res = await trakt('POST', '/sync/watchlist', body);
+    const added = ((res && res.added && res.added.shows) || 0) + ((res && res.added && res.added.movies) || 0);
+    chosen.forEach((w) => { state.wlTrakt.add(w.kind + ':' + w.m.trakt); });
+    markWatchlist();
+    state.msg = t('wlDone', { n: added });
   }
 
   async function sendSelected() {

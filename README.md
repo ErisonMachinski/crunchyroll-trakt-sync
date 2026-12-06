@@ -14,6 +14,7 @@ Trakt's official Streaming Scrobbler doesn't support Crunchyroll, so this script
 - 🔁 **No duplicates:** episodes already on your Trakt or already sent are moved to an "Already sent" tab.
 - 🕒 **Keeps the real date** you watched each episode.
 - 🔧 **Fix wrong matches:** point a show to the right Trakt page, or fix one episode and apply the same rule to the whole season. Fixes are remembered.
+- 📌 **Watchlist:** add the anime and movies from your Crunchyroll watchlist to your Trakt watchlist.
 - ⚡ **Auto mode (optional):** when you open Crunchyroll, confident matches are sent by themselves; the button shows how many are waiting for review.
 - 🎧 **Dub and sub merged:** watching both versions of an episode counts as one play.
 - 🌎 **English and Portuguese (Brazil)**, following your browser language.
@@ -71,6 +72,8 @@ You need your own (free) Trakt API app. It takes about two minutes:
    - Wrong show? Click **change show** and paste the correct Trakt link.
    - Wrong episode? Click **fix episode**, type the right one (e.g. `S2E1`) and choose whether to apply it to the whole season.
 3. Click **Send N to Trakt**.
+
+To copy your **watchlist**, open the **Watchlist** tab → **Compare watchlist** → **Add N to Trakt watchlist**.
 
 Run it again whenever you like; only new episodes appear. Or turn on **Auto mode** in the panel and let it run by itself.
 

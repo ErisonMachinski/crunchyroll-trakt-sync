@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 — 2026-12-06
+
+- **Watchlist tab:** compare your Crunchyroll watchlist with your Trakt watchlist and add the missing anime and movies in one click.
+
 ## 1.3.0 — 2026-12-06
 
 - **Movies:** movies in your Crunchyroll history are now matched on Trakt and sent too (🎬). Use **change movie** to fix a wrong match.
