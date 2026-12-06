@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.1.1
+// @version      1.1.2
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -85,6 +85,7 @@
       summary: '{pending} episódio(s) novos para enviar ({done} já enviados ficam na aba "Já enviados").\n✅ {sure} confiáveis já marcados · ⚠️ {check} para conferir · ❌ {none} sem par.',
       sending: 'Enviando para o Trakt… {i}/{n}',
       done: 'Pronto! {n} episódio(s) adicionados ao seu histórico do Trakt.',
+      close: 'Fechar (Esc)',
       byDate: 'data', byTitle: 'título', byRule: 'sua regra', byManual: 'sua correção',
       fixEp: 'corrigir episódio',
       fixEpPrompt: 'Qual é o episódio certo no Trakt? Digite temporada e episódio (ex.: T2E1).\nNa Crunchyroll este é: {cur}',
@@ -137,6 +138,7 @@
       summary: '{pending} new episode(s) to send ({done} already sent are in the "Already sent" tab).\n✅ {sure} confident pre-selected · ⚠️ {check} to review · ❌ {none} with no match.',
       sending: 'Sending to Trakt… {i}/{n}',
       done: 'Done! {n} episode(s) added to your Trakt history.',
+      close: 'Close (Esc)',
       byDate: 'air date', byTitle: 'title', byRule: 'your rule', byManual: 'your fix',
       fixEp: 'fix episode',
       fixEpPrompt: 'Which is the right episode on Trakt? Type season and episode (e.g. S2E1).\nOn Crunchyroll this is: {cur}',
@@ -512,6 +514,10 @@
     .fab{position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#ed1c24;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
     .panel{position:fixed;right:18px;bottom:70px;z-index:2147483647;width:min(760px,calc(100vw - 36px));max-height:80vh;overflow:auto;background:#16171c;color:#eee;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:16px;font-size:13px}
     h2{margin:0 0 10px;font-size:16px} h3{margin:14px 0 6px;font-size:14px}
+    .head{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-16px;margin:-16px -16px 6px;padding:12px 16px 4px;background:#16171c;z-index:1}
+    .head h2{margin:0}
+    .close{background:transparent;color:#aaa;font-size:20px;line-height:1;padding:2px 8px;margin:0;border-radius:6px}
+    .close:hover{background:#2a2c34;color:#fff}
     input[type=text],input[type=password],input[type=number]{background:#24262e;border:1px solid #3a3d48;color:#eee;border-radius:6px;padding:6px 8px;width:100%}
     label{display:block;margin:6px 0 2px;color:#aaa}
     button{background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:6px 6px 0 0;font-size:13px}
@@ -540,6 +546,9 @@
     }, 1500);
     root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${CSS}</style><button class="fab">Trakt ⇄</button><div class="panel" hidden></div>`;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !root.querySelector('.panel').hidden) closePanel();
+    });
     root.querySelector('.fab').onclick = () => {
       const p = root.querySelector('.panel');
       p.hidden = !p.hidden;
@@ -556,6 +565,7 @@
     }
   }
 
+  function closePanel() { root.querySelector('.panel').hidden = true; }
   function setMsg(m) { state.msg = m; render(); }
 
   async function run(fn) {
@@ -571,7 +581,7 @@
     const c = cfg();
     const connected = !!store.get('traktToken');
     const sentCount = Object.keys(store.get('sent', {})).length;
-    let h = `<h2>Crunchyroll → Trakt</h2>`;
+    let h = `<div class="head"><h2>Crunchyroll → Trakt</h2><button class="close" id="close" title="${esc(t('close'))}" aria-label="${esc(t('close'))}">✕</button></div>`;
 
     if (!connected) {
       h += `<h3>${t('connectTitle')}</h3>
@@ -649,6 +659,7 @@
 
   function bind(p) {
     const $ = (s) => p.querySelector(s);
+    if ($('#close')) $('#close').onclick = closePanel;
     if ($('#connect')) $('#connect').onclick = () => {
       store.set('cfg', { clientId: $('#cid').value.trim(), redirectUri: $('#ruri').value.trim() || 'https://www.crunchyroll.com/' });
       run(startAuth);

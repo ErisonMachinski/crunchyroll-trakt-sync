@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 — 2026-12-06
+
+- Close button (✕) in the panel header; the **Esc** key also closes it.
+
 ## 1.1.1 — 2026-12-06
 
 - **Fix:** on a second computer, episodes already on Trakt could show up as "to send" again. The script now also checks your Trakt progress show by show, instead of relying only on the account-wide watched list.
