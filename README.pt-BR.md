@@ -44,7 +44,7 @@ As versões recentes do Chrome e de outros navegadores baseados no Chromium bloq
 3. No card do Tampermonkey, clique em **Detalhes**.
 4. Ative **Permitir scripts de usuário**. Se essa opção não aparecer, sua versão do navegador não exige isso e o Modo do desenvolvedor basta.
 5. Em **Acesso ao site**, escolha **Em todos os sites**.
-6. Recarregue a página da Crunchyroll.
+6. **Feche a aba da Crunchyroll e abra numa aba nova.** Depois de mudar essas configurações, só recarregar às vezes não basta.
 
 ## Configuração
 
@@ -82,7 +82,7 @@ Rode de novo quando quiser: só aparecem os episódios novos.
 
 ## Problemas comuns
 
-- **O botão não aparece:** siga [Liberando scripts de usuário em navegadores Chromium](#liberando-scripts-de-usuário-em-navegadores-chromium), confira no menu do Tampermonkey se o script está ligado e recarregue a página.
+- **O botão não aparece:** siga [Liberando scripts de usuário em navegadores Chromium](#liberando-scripts-de-usuário-em-navegadores-chromium), confira no menu do Tampermonkey se o script está ligado e abra a Crunchyroll numa **aba nova** (recarregar a antiga pode não bastar).
 - **O login falha na volta do Trakt:** o Redirect URI do seu app no Trakt tem que ser exatamente `https://www.crunchyroll.com/`, igual ao que está no painel.
 - **Outros erros:** aperte F12 → Console, copie as linhas que começam com `[CR→Trakt]` e coloque numa issue.
 

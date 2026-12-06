@@ -44,7 +44,7 @@ Recent versions of Chrome and other Chromium browsers block userscripts until yo
 3. On the Tampermonkey card, click **Details**.
 4. Turn on **Allow user scripts**. If this option isn't listed, your browser version doesn't need it and Developer mode is enough.
 5. Under **Site access**, choose **On all sites**.
-6. Reload the Crunchyroll page.
+6. **Close the Crunchyroll tab and open it in a new tab.** After changing these settings, a simple reload is sometimes not enough.
 
 ## Setup
 
@@ -82,7 +82,7 @@ Run it again whenever you like; only new episodes appear.
 
 ## Troubleshooting
 
-- **Button doesn't appear:** follow [Enabling user scripts in Chromium browsers](#enabling-user-scripts-in-chromium-browsers), check that the script is turned on in the Tampermonkey menu, then reload the page.
+- **Button doesn't appear:** follow [Enabling user scripts in Chromium browsers](#enabling-user-scripts-in-chromium-browsers), check that the script is turned on in the Tampermonkey menu, then open Crunchyroll in a **new tab** (reloading the old one may not be enough).
 - **Login fails after coming back from Trakt:** the Redirect URI in your Trakt app must be exactly `https://www.crunchyroll.com/`, the same as in the panel.
 - **Other errors:** press F12 → Console, copy the lines starting with `[CR→Trakt]`, and include them in an issue.
 
