@@ -2,7 +2,7 @@
 // @name         Crunchyroll → Trakt
 // @name:pt-BR   Crunchyroll → Trakt
 // @namespace    cr2trakt
-// @version      1.6.0
+// @version      1.6.1
 // @description  Sync your Crunchyroll watch history to Trakt, with a preview before sending.
 // @description:pt-BR  Envia seu histórico da Crunchyroll para o Trakt, com prévia antes de enviar.
 // @author       ErisonMachinski
@@ -653,7 +653,7 @@
     button{background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:6px 6px 0 0;font-size:13px}
     button.sec{background:#3a3d48} button.red{background:#b3261e} button:disabled{opacity:.5;cursor:default}
     .msg{margin:10px 0;padding:8px;border-radius:6px;background:#24262e;white-space:pre-wrap}
-    table{width:100%;border-collapse:collapse;margin-top:4px} td{padding:3px 4px;border-top:1px solid #2a2c34;vertical-align:top}
+    table{width:100%;border-collapse:collapse;margin-top:4px;color:inherit;font-size:inherit;font-family:inherit} td{padding:3px 4px;border-top:1px solid #2a2c34;vertical-align:top}
     .tag{font-size:11px;padding:1px 6px;border-radius:10px;white-space:nowrap}
     .ok{background:#1f5f3a} .warn{background:#7a5a12} .bad{background:#6b1f1f} .done{background:#3a3d48}
     .muted{color:#888} a{color:#7fb0ff}

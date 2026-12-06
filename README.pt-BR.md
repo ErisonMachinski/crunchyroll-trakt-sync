@@ -6,6 +6,8 @@ Um userscript que envia seu **histórico da Crunchyroll para o [Trakt](https://t
 
 O Streaming Scrobbler oficial do Trakt não suporta a Crunchyroll, e este script cobre essa lacuna. Ele lê o histórico direto da sua conta da Crunchyroll, então também pega o que você assistiu no celular ou na TV, não só no navegador.
 
+<p align="center"><img src="docs/panel-pt.png" alt="Painel com episódios da Crunchyroll casados com o Trakt" width="620"></p>
+
 ## Recursos
 
 - 📋 **Prévia antes de enviar:** cada episódio aparece ao lado do par que ele encontrou no Trakt. Nada é enviado até você clicar.
@@ -73,6 +75,10 @@ Você precisa de um app próprio (grátis) na API do Trakt. Leva uns dois minuto
    - Série errada? Clique em **trocar série** e cole o link certo do Trakt.
    - Episódio errado? Clique em **corrigir episódio**, digite o certo (ex.: `T2E1`) e escolha se vale para a temporada inteira.
 3. Clique em **Enviar N para o Trakt**.
+
+Com o **Modo automático** ligado, um aviso discreto mostra o que foi enviado, e o botão mostra quantos itens estão esperando:
+
+<img src="docs/auto-pt.png" alt="Aviso do modo automático e contador" width="320">
 
 Para copiar sua **watchlist**, abra a aba **Watchlist** → **Comparar watchlist** → **Adicionar N à watchlist do Trakt**.
 

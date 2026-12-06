@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1 — 2026-12-06
+
+- Fix: list text could appear dark on dark on some pages.
+
 ## 1.6.0 — 2026-12-06
 
 - **Tools** section in the panel:
